@@ -76,13 +76,18 @@ export async function runStartupPipeline(
       Object.values(scoreResult.scores || {}).reduce((sum: number, s: any) => sum + (Number(s.score) || 0), 0) / 10 * 10
     );
     const verdict = compositeScore >= 70 ? 'go' : compositeScore >= 40 ? 'revise' : 'no-go';
+    const rawVerdict = typeof scoreResult.verdict === 'string' ? scoreResult.verdict.toLowerCase() : '';
+    const normalizedVerdict: 'go' | 'revise' | 'no-go' | 'na' =
+      rawVerdict === 'go' || rawVerdict === 'revise' || rawVerdict === 'no-go' || rawVerdict === 'na'
+        ? rawVerdict
+        : verdict;
 
     const outputData = {
       role: 'startup' as const,
       generatedAt: new Date().toISOString(),
       dimensionScores: scoreResult.scores || {},
       compositeScore,
-      verdict: scoreResult.verdict || verdict,
+      verdict: normalizedVerdict,
       verdictRationale: scoreResult.verdictRationale || reportSections.finalVerdict || 'Analysis complete.',
       confidencePercentage: scoreResult.confidencePercentage || 70,
       topVerdictReasons: scoreResult.topVerdictReasons || [],

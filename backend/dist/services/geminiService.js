@@ -1,10 +1,10 @@
-import { geminiPro } from '../config/gemini.js';
+import { getGeminiPro } from '../config/gemini.js';
 const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 export async function callGemini(prompt, maxRetries = 2) {
     let lastError;
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
         try {
-            const result = await geminiPro.generateContent(prompt);
+            const result = await getGeminiPro().generateContent(prompt);
             const response = result.response;
             const text = response.text();
             try {
@@ -41,7 +41,7 @@ export async function* streamGeminiChat(systemPrompt, history, userMessage) {
         role: msg.role === 'assistant' ? 'model' : 'user',
         parts: [{ text: msg.content }],
     }));
-    const chat = geminiPro.startChat({
+    const chat = getGeminiPro().startChat({
         history: [
             { role: 'user', parts: [{ text: systemPrompt }] },
             { role: 'model', parts: [{ text: 'Understood. I will act as the report analyst and answer questions based on the report data.' }] },

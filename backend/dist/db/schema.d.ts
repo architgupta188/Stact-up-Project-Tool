@@ -1,31 +1,32 @@
-export declare const users: import("drizzle-orm/sqlite-core").SQLiteTableWithColumns<{
+export declare const roleEnum: import("drizzle-orm/pg-core").PgEnum<["startup", "investor", "student"]>;
+export declare const verdictEnum: import("drizzle-orm/pg-core").PgEnum<["go", "revise", "no-go", "na"]>;
+export declare const statusEnum: import("drizzle-orm/pg-core").PgEnum<["pending", "generating", "complete", "failed"]>;
+export declare const users: import("drizzle-orm/pg-core").PgTableWithColumns<{
     name: "users";
     schema: undefined;
     columns: {
-        id: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+        id: import("drizzle-orm/pg-core").PgColumn<{
             name: "id";
             tableName: "users";
             dataType: "string";
-            columnType: "SQLiteText";
+            columnType: "PgUUID";
             data: string;
             driverParam: string;
             notNull: true;
             hasDefault: true;
             isPrimaryKey: true;
             isAutoincrement: false;
-            hasRuntimeDefault: true;
-            enumValues: [string, ...string[]];
+            hasRuntimeDefault: false;
+            enumValues: undefined;
             baseColumn: never;
             identity: undefined;
             generated: undefined;
-        }, {}, {
-            length: number | undefined;
-        }>;
-        email: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+        }, {}, {}>;
+        email: import("drizzle-orm/pg-core").PgColumn<{
             name: "email";
             tableName: "users";
             dataType: "string";
-            columnType: "SQLiteText";
+            columnType: "PgText";
             data: string;
             driverParam: string;
             notNull: true;
@@ -37,14 +38,12 @@ export declare const users: import("drizzle-orm/sqlite-core").SQLiteTableWithCol
             baseColumn: never;
             identity: undefined;
             generated: undefined;
-        }, {}, {
-            length: number | undefined;
-        }>;
-        name: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+        }, {}, {}>;
+        name: import("drizzle-orm/pg-core").PgColumn<{
             name: "name";
             tableName: "users";
             dataType: "string";
-            columnType: "SQLiteText";
+            columnType: "PgText";
             data: string;
             driverParam: string;
             notNull: false;
@@ -56,14 +55,12 @@ export declare const users: import("drizzle-orm/sqlite-core").SQLiteTableWithCol
             baseColumn: never;
             identity: undefined;
             generated: undefined;
-        }, {}, {
-            length: number | undefined;
-        }>;
-        passwordHash: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+        }, {}, {}>;
+        passwordHash: import("drizzle-orm/pg-core").PgColumn<{
             name: "password_hash";
             tableName: "users";
             dataType: "string";
-            columnType: "SQLiteText";
+            columnType: "PgText";
             data: string;
             driverParam: string;
             notNull: false;
@@ -75,14 +72,12 @@ export declare const users: import("drizzle-orm/sqlite-core").SQLiteTableWithCol
             baseColumn: never;
             identity: undefined;
             generated: undefined;
-        }, {}, {
-            length: number | undefined;
-        }>;
-        googleId: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+        }, {}, {}>;
+        googleId: import("drizzle-orm/pg-core").PgColumn<{
             name: "google_id";
             tableName: "users";
             dataType: "string";
-            columnType: "SQLiteText";
+            columnType: "PgText";
             data: string;
             driverParam: string;
             notNull: false;
@@ -94,14 +89,12 @@ export declare const users: import("drizzle-orm/sqlite-core").SQLiteTableWithCol
             baseColumn: never;
             identity: undefined;
             generated: undefined;
-        }, {}, {
-            length: number | undefined;
-        }>;
-        defaultRole: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+        }, {}, {}>;
+        defaultRole: import("drizzle-orm/pg-core").PgColumn<{
             name: "default_role";
             tableName: "users";
             dataType: "string";
-            columnType: "SQLiteText";
+            columnType: "PgEnumColumn";
             data: "startup" | "investor" | "student";
             driverParam: string;
             notNull: false;
@@ -113,16 +106,14 @@ export declare const users: import("drizzle-orm/sqlite-core").SQLiteTableWithCol
             baseColumn: never;
             identity: undefined;
             generated: undefined;
-        }, {}, {
-            length: number | undefined;
-        }>;
-        isVerified: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+        }, {}, {}>;
+        isVerified: import("drizzle-orm/pg-core").PgColumn<{
             name: "is_verified";
             tableName: "users";
             dataType: "boolean";
-            columnType: "SQLiteBoolean";
+            columnType: "PgBoolean";
             data: boolean;
-            driverParam: number;
+            driverParam: boolean;
             notNull: true;
             hasDefault: true;
             isPrimaryKey: false;
@@ -133,11 +124,11 @@ export declare const users: import("drizzle-orm/sqlite-core").SQLiteTableWithCol
             identity: undefined;
             generated: undefined;
         }, {}, {}>;
-        refreshToken: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+        refreshToken: import("drizzle-orm/pg-core").PgColumn<{
             name: "refresh_token";
             tableName: "users";
             dataType: "string";
-            columnType: "SQLiteText";
+            columnType: "PgText";
             data: string;
             driverParam: string;
             notNull: false;
@@ -149,74 +140,70 @@ export declare const users: import("drizzle-orm/sqlite-core").SQLiteTableWithCol
             baseColumn: never;
             identity: undefined;
             generated: undefined;
-        }, {}, {
-            length: number | undefined;
-        }>;
-        createdAt: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+        }, {}, {}>;
+        createdAt: import("drizzle-orm/pg-core").PgColumn<{
             name: "created_at";
             tableName: "users";
             dataType: "date";
-            columnType: "SQLiteTimestamp";
+            columnType: "PgTimestamp";
             data: Date;
-            driverParam: number;
+            driverParam: string;
             notNull: true;
             hasDefault: true;
             isPrimaryKey: false;
             isAutoincrement: false;
-            hasRuntimeDefault: true;
+            hasRuntimeDefault: false;
             enumValues: undefined;
             baseColumn: never;
             identity: undefined;
             generated: undefined;
         }, {}, {}>;
-        updatedAt: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+        updatedAt: import("drizzle-orm/pg-core").PgColumn<{
             name: "updated_at";
             tableName: "users";
             dataType: "date";
-            columnType: "SQLiteTimestamp";
+            columnType: "PgTimestamp";
             data: Date;
-            driverParam: number;
+            driverParam: string;
             notNull: true;
             hasDefault: true;
             isPrimaryKey: false;
             isAutoincrement: false;
-            hasRuntimeDefault: true;
+            hasRuntimeDefault: false;
             enumValues: undefined;
             baseColumn: never;
             identity: undefined;
             generated: undefined;
         }, {}, {}>;
     };
-    dialect: "sqlite";
+    dialect: "pg";
 }>;
-export declare const reports: import("drizzle-orm/sqlite-core").SQLiteTableWithColumns<{
+export declare const reports: import("drizzle-orm/pg-core").PgTableWithColumns<{
     name: "reports";
     schema: undefined;
     columns: {
-        id: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+        id: import("drizzle-orm/pg-core").PgColumn<{
             name: "id";
             tableName: "reports";
             dataType: "string";
-            columnType: "SQLiteText";
+            columnType: "PgUUID";
             data: string;
             driverParam: string;
             notNull: true;
             hasDefault: true;
             isPrimaryKey: true;
             isAutoincrement: false;
-            hasRuntimeDefault: true;
-            enumValues: [string, ...string[]];
+            hasRuntimeDefault: false;
+            enumValues: undefined;
             baseColumn: never;
             identity: undefined;
             generated: undefined;
-        }, {}, {
-            length: number | undefined;
-        }>;
-        userId: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+        }, {}, {}>;
+        userId: import("drizzle-orm/pg-core").PgColumn<{
             name: "user_id";
             tableName: "reports";
             dataType: "string";
-            columnType: "SQLiteText";
+            columnType: "PgUUID";
             data: string;
             driverParam: string;
             notNull: false;
@@ -224,18 +211,16 @@ export declare const reports: import("drizzle-orm/sqlite-core").SQLiteTableWithC
             isPrimaryKey: false;
             isAutoincrement: false;
             hasRuntimeDefault: false;
-            enumValues: [string, ...string[]];
+            enumValues: undefined;
             baseColumn: never;
             identity: undefined;
             generated: undefined;
-        }, {}, {
-            length: number | undefined;
-        }>;
-        role: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+        }, {}, {}>;
+        role: import("drizzle-orm/pg-core").PgColumn<{
             name: "role";
             tableName: "reports";
             dataType: "string";
-            columnType: "SQLiteText";
+            columnType: "PgEnumColumn";
             data: "startup" | "investor" | "student";
             driverParam: string;
             notNull: true;
@@ -247,14 +232,12 @@ export declare const reports: import("drizzle-orm/sqlite-core").SQLiteTableWithC
             baseColumn: never;
             identity: undefined;
             generated: undefined;
-        }, {}, {
-            length: number | undefined;
-        }>;
-        status: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+        }, {}, {}>;
+        status: import("drizzle-orm/pg-core").PgColumn<{
             name: "status";
             tableName: "reports";
             dataType: "string";
-            columnType: "SQLiteText";
+            columnType: "PgEnumColumn";
             data: "pending" | "generating" | "complete" | "failed";
             driverParam: string;
             notNull: true;
@@ -266,16 +249,14 @@ export declare const reports: import("drizzle-orm/sqlite-core").SQLiteTableWithC
             baseColumn: never;
             identity: undefined;
             generated: undefined;
-        }, {}, {
-            length: number | undefined;
-        }>;
-        inputData: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+        }, {}, {}>;
+        inputData: import("drizzle-orm/pg-core").PgColumn<{
             name: "input_data";
             tableName: "reports";
             dataType: "json";
-            columnType: "SQLiteTextJson";
+            columnType: "PgJsonb";
             data: unknown;
-            driverParam: string;
+            driverParam: unknown;
             notNull: true;
             hasDefault: false;
             isPrimaryKey: false;
@@ -286,13 +267,13 @@ export declare const reports: import("drizzle-orm/sqlite-core").SQLiteTableWithC
             identity: undefined;
             generated: undefined;
         }, {}, {}>;
-        outputData: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+        outputData: import("drizzle-orm/pg-core").PgColumn<{
             name: "output_data";
             tableName: "reports";
             dataType: "json";
-            columnType: "SQLiteTextJson";
+            columnType: "PgJsonb";
             data: unknown;
-            driverParam: string;
+            driverParam: unknown;
             notNull: false;
             hasDefault: false;
             isPrimaryKey: false;
@@ -303,13 +284,13 @@ export declare const reports: import("drizzle-orm/sqlite-core").SQLiteTableWithC
             identity: undefined;
             generated: undefined;
         }, {}, {}>;
-        score: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+        score: import("drizzle-orm/pg-core").PgColumn<{
             name: "score";
             tableName: "reports";
             dataType: "number";
-            columnType: "SQLiteInteger";
+            columnType: "PgInteger";
             data: number;
-            driverParam: number;
+            driverParam: string | number;
             notNull: false;
             hasDefault: false;
             isPrimaryKey: false;
@@ -320,11 +301,11 @@ export declare const reports: import("drizzle-orm/sqlite-core").SQLiteTableWithC
             identity: undefined;
             generated: undefined;
         }, {}, {}>;
-        verdict: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+        verdict: import("drizzle-orm/pg-core").PgColumn<{
             name: "verdict";
             tableName: "reports";
             dataType: "string";
-            columnType: "SQLiteText";
+            columnType: "PgEnumColumn";
             data: "go" | "revise" | "no-go" | "na";
             driverParam: string;
             notNull: false;
@@ -336,14 +317,12 @@ export declare const reports: import("drizzle-orm/sqlite-core").SQLiteTableWithC
             baseColumn: never;
             identity: undefined;
             generated: undefined;
-        }, {}, {
-            length: number | undefined;
-        }>;
-        shareToken: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+        }, {}, {}>;
+        shareToken: import("drizzle-orm/pg-core").PgColumn<{
             name: "share_token";
             tableName: "reports";
             dataType: "string";
-            columnType: "SQLiteText";
+            columnType: "PgText";
             data: string;
             driverParam: string;
             notNull: false;
@@ -355,14 +334,12 @@ export declare const reports: import("drizzle-orm/sqlite-core").SQLiteTableWithC
             baseColumn: never;
             identity: undefined;
             generated: undefined;
-        }, {}, {
-            length: number | undefined;
-        }>;
-        pdfUrl: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+        }, {}, {}>;
+        pdfUrl: import("drizzle-orm/pg-core").PgColumn<{
             name: "pdf_url";
             tableName: "reports";
             dataType: "string";
-            columnType: "SQLiteText";
+            columnType: "PgText";
             data: string;
             driverParam: string;
             notNull: false;
@@ -374,14 +351,12 @@ export declare const reports: import("drizzle-orm/sqlite-core").SQLiteTableWithC
             baseColumn: never;
             identity: undefined;
             generated: undefined;
-        }, {}, {
-            length: number | undefined;
-        }>;
-        ideaName: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+        }, {}, {}>;
+        ideaName: import("drizzle-orm/pg-core").PgColumn<{
             name: "idea_name";
             tableName: "reports";
             dataType: "string";
-            columnType: "SQLiteText";
+            columnType: "PgText";
             data: string;
             driverParam: string;
             notNull: false;
@@ -393,16 +368,14 @@ export declare const reports: import("drizzle-orm/sqlite-core").SQLiteTableWithC
             baseColumn: never;
             identity: undefined;
             generated: undefined;
-        }, {}, {
-            length: number | undefined;
-        }>;
-        generationMs: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+        }, {}, {}>;
+        generationMs: import("drizzle-orm/pg-core").PgColumn<{
             name: "generation_ms";
             tableName: "reports";
             dataType: "number";
-            columnType: "SQLiteInteger";
+            columnType: "PgInteger";
             data: number;
-            driverParam: number;
+            driverParam: string | number;
             notNull: false;
             hasDefault: false;
             isPrimaryKey: false;
@@ -413,71 +386,69 @@ export declare const reports: import("drizzle-orm/sqlite-core").SQLiteTableWithC
             identity: undefined;
             generated: undefined;
         }, {}, {}>;
-        createdAt: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+        createdAt: import("drizzle-orm/pg-core").PgColumn<{
             name: "created_at";
             tableName: "reports";
             dataType: "date";
-            columnType: "SQLiteTimestamp";
+            columnType: "PgTimestamp";
             data: Date;
-            driverParam: number;
+            driverParam: string;
             notNull: true;
             hasDefault: true;
             isPrimaryKey: false;
             isAutoincrement: false;
-            hasRuntimeDefault: true;
+            hasRuntimeDefault: false;
             enumValues: undefined;
             baseColumn: never;
             identity: undefined;
             generated: undefined;
         }, {}, {}>;
-        updatedAt: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+        updatedAt: import("drizzle-orm/pg-core").PgColumn<{
             name: "updated_at";
             tableName: "reports";
             dataType: "date";
-            columnType: "SQLiteTimestamp";
+            columnType: "PgTimestamp";
             data: Date;
-            driverParam: number;
+            driverParam: string;
             notNull: true;
             hasDefault: true;
             isPrimaryKey: false;
             isAutoincrement: false;
-            hasRuntimeDefault: true;
+            hasRuntimeDefault: false;
             enumValues: undefined;
             baseColumn: never;
             identity: undefined;
             generated: undefined;
         }, {}, {}>;
     };
-    dialect: "sqlite";
+    dialect: "pg";
 }>;
-export declare const conversations: import("drizzle-orm/sqlite-core").SQLiteTableWithColumns<{
+export declare const conversations: import("drizzle-orm/pg-core").PgTableWithColumns<{
     name: "conversations";
     schema: undefined;
     columns: {
-        id: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+        id: import("drizzle-orm/pg-core").PgColumn<{
             name: "id";
             tableName: "conversations";
             dataType: "string";
-            columnType: "SQLiteText";
+            columnType: "PgUUID";
             data: string;
             driverParam: string;
             notNull: true;
             hasDefault: true;
             isPrimaryKey: true;
             isAutoincrement: false;
-            hasRuntimeDefault: true;
-            enumValues: [string, ...string[]];
+            hasRuntimeDefault: false;
+            enumValues: undefined;
             baseColumn: never;
             identity: undefined;
             generated: undefined;
-        }, {}, {
-            length: number | undefined;
-        }>;
-        reportId: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+        }, {}, {}>;
+        reportId: import("drizzle-orm/pg-core").PgColumn<{
             name: "report_id";
             tableName: "conversations";
             dataType: "string";
-            columnType: "SQLiteText";
+            columnType: "PgUUID";
             data: string;
             driverParam: string;
             notNull: true;
@@ -485,18 +456,16 @@ export declare const conversations: import("drizzle-orm/sqlite-core").SQLiteTabl
             isPrimaryKey: false;
             isAutoincrement: false;
             hasRuntimeDefault: false;
-            enumValues: [string, ...string[]];
+            enumValues: undefined;
             baseColumn: never;
             identity: undefined;
             generated: undefined;
-        }, {}, {
-            length: number | undefined;
-        }>;
-        userId: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+        }, {}, {}>;
+        userId: import("drizzle-orm/pg-core").PgColumn<{
             name: "user_id";
             tableName: "conversations";
             dataType: "string";
-            columnType: "SQLiteText";
+            columnType: "PgUUID";
             data: string;
             driverParam: string;
             notNull: true;
@@ -504,20 +473,18 @@ export declare const conversations: import("drizzle-orm/sqlite-core").SQLiteTabl
             isPrimaryKey: false;
             isAutoincrement: false;
             hasRuntimeDefault: false;
-            enumValues: [string, ...string[]];
+            enumValues: undefined;
             baseColumn: never;
             identity: undefined;
             generated: undefined;
-        }, {}, {
-            length: number | undefined;
-        }>;
-        messages: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+        }, {}, {}>;
+        messages: import("drizzle-orm/pg-core").PgColumn<{
             name: "messages";
             tableName: "conversations";
             dataType: "json";
-            columnType: "SQLiteTextJson";
+            columnType: "PgJsonb";
             data: unknown;
-            driverParam: string;
+            driverParam: unknown;
             notNull: true;
             hasDefault: true;
             isPrimaryKey: false;
@@ -528,13 +495,13 @@ export declare const conversations: import("drizzle-orm/sqlite-core").SQLiteTabl
             identity: undefined;
             generated: undefined;
         }, {}, {}>;
-        turnCount: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+        turnCount: import("drizzle-orm/pg-core").PgColumn<{
             name: "turn_count";
             tableName: "conversations";
             dataType: "number";
-            columnType: "SQLiteInteger";
+            columnType: "PgInteger";
             data: number;
-            driverParam: number;
+            driverParam: string | number;
             notNull: true;
             hasDefault: true;
             isPrimaryKey: false;
@@ -545,71 +512,69 @@ export declare const conversations: import("drizzle-orm/sqlite-core").SQLiteTabl
             identity: undefined;
             generated: undefined;
         }, {}, {}>;
-        createdAt: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+        createdAt: import("drizzle-orm/pg-core").PgColumn<{
             name: "created_at";
             tableName: "conversations";
             dataType: "date";
-            columnType: "SQLiteTimestamp";
+            columnType: "PgTimestamp";
             data: Date;
-            driverParam: number;
+            driverParam: string;
             notNull: true;
             hasDefault: true;
             isPrimaryKey: false;
             isAutoincrement: false;
-            hasRuntimeDefault: true;
+            hasRuntimeDefault: false;
             enumValues: undefined;
             baseColumn: never;
             identity: undefined;
             generated: undefined;
         }, {}, {}>;
-        updatedAt: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+        updatedAt: import("drizzle-orm/pg-core").PgColumn<{
             name: "updated_at";
             tableName: "conversations";
             dataType: "date";
-            columnType: "SQLiteTimestamp";
+            columnType: "PgTimestamp";
             data: Date;
-            driverParam: number;
+            driverParam: string;
             notNull: true;
             hasDefault: true;
             isPrimaryKey: false;
             isAutoincrement: false;
-            hasRuntimeDefault: true;
+            hasRuntimeDefault: false;
             enumValues: undefined;
             baseColumn: never;
             identity: undefined;
             generated: undefined;
         }, {}, {}>;
     };
-    dialect: "sqlite";
+    dialect: "pg";
 }>;
-export declare const schemeCache: import("drizzle-orm/sqlite-core").SQLiteTableWithColumns<{
+export declare const schemeCache: import("drizzle-orm/pg-core").PgTableWithColumns<{
     name: "scheme_cache";
     schema: undefined;
     columns: {
-        id: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+        id: import("drizzle-orm/pg-core").PgColumn<{
             name: "id";
             tableName: "scheme_cache";
             dataType: "string";
-            columnType: "SQLiteText";
+            columnType: "PgUUID";
             data: string;
             driverParam: string;
             notNull: true;
             hasDefault: true;
             isPrimaryKey: true;
             isAutoincrement: false;
-            hasRuntimeDefault: true;
-            enumValues: [string, ...string[]];
+            hasRuntimeDefault: false;
+            enumValues: undefined;
             baseColumn: never;
             identity: undefined;
             generated: undefined;
-        }, {}, {
-            length: number | undefined;
-        }>;
-        cacheKey: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+        }, {}, {}>;
+        cacheKey: import("drizzle-orm/pg-core").PgColumn<{
             name: "cache_key";
             tableName: "scheme_cache";
             dataType: "string";
-            columnType: "SQLiteText";
+            columnType: "PgText";
             data: string;
             driverParam: string;
             notNull: true;
@@ -621,16 +586,14 @@ export declare const schemeCache: import("drizzle-orm/sqlite-core").SQLiteTableW
             baseColumn: never;
             identity: undefined;
             generated: undefined;
-        }, {}, {
-            length: number | undefined;
-        }>;
-        schemes: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+        }, {}, {}>;
+        schemes: import("drizzle-orm/pg-core").PgColumn<{
             name: "schemes";
             tableName: "scheme_cache";
             dataType: "json";
-            columnType: "SQLiteTextJson";
+            columnType: "PgJsonb";
             data: unknown;
-            driverParam: string;
+            driverParam: unknown;
             notNull: true;
             hasDefault: false;
             isPrimaryKey: false;
@@ -641,54 +604,52 @@ export declare const schemeCache: import("drizzle-orm/sqlite-core").SQLiteTableW
             identity: undefined;
             generated: undefined;
         }, {}, {}>;
-        fetchedAt: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+        fetchedAt: import("drizzle-orm/pg-core").PgColumn<{
             name: "fetched_at";
             tableName: "scheme_cache";
             dataType: "date";
-            columnType: "SQLiteTimestamp";
+            columnType: "PgTimestamp";
             data: Date;
-            driverParam: number;
+            driverParam: string;
             notNull: true;
             hasDefault: true;
             isPrimaryKey: false;
             isAutoincrement: false;
-            hasRuntimeDefault: true;
+            hasRuntimeDefault: false;
             enumValues: undefined;
             baseColumn: never;
             identity: undefined;
             generated: undefined;
         }, {}, {}>;
     };
-    dialect: "sqlite";
+    dialect: "pg";
 }>;
-export declare const newsCache: import("drizzle-orm/sqlite-core").SQLiteTableWithColumns<{
+export declare const newsCache: import("drizzle-orm/pg-core").PgTableWithColumns<{
     name: "news_cache";
     schema: undefined;
     columns: {
-        id: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+        id: import("drizzle-orm/pg-core").PgColumn<{
             name: "id";
             tableName: "news_cache";
             dataType: "string";
-            columnType: "SQLiteText";
+            columnType: "PgUUID";
             data: string;
             driverParam: string;
             notNull: true;
             hasDefault: true;
             isPrimaryKey: true;
             isAutoincrement: false;
-            hasRuntimeDefault: true;
-            enumValues: [string, ...string[]];
+            hasRuntimeDefault: false;
+            enumValues: undefined;
             baseColumn: never;
             identity: undefined;
             generated: undefined;
-        }, {}, {
-            length: number | undefined;
-        }>;
-        query: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+        }, {}, {}>;
+        query: import("drizzle-orm/pg-core").PgColumn<{
             name: "query";
             tableName: "news_cache";
             dataType: "string";
-            columnType: "SQLiteText";
+            columnType: "PgText";
             data: string;
             driverParam: string;
             notNull: true;
@@ -700,16 +661,14 @@ export declare const newsCache: import("drizzle-orm/sqlite-core").SQLiteTableWit
             baseColumn: never;
             identity: undefined;
             generated: undefined;
-        }, {}, {
-            length: number | undefined;
-        }>;
-        articles: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+        }, {}, {}>;
+        articles: import("drizzle-orm/pg-core").PgColumn<{
             name: "articles";
             tableName: "news_cache";
             dataType: "json";
-            columnType: "SQLiteTextJson";
+            columnType: "PgJsonb";
             data: unknown;
-            driverParam: string;
+            driverParam: unknown;
             notNull: true;
             hasDefault: false;
             isPrimaryKey: false;
@@ -720,23 +679,23 @@ export declare const newsCache: import("drizzle-orm/sqlite-core").SQLiteTableWit
             identity: undefined;
             generated: undefined;
         }, {}, {}>;
-        fetchedAt: import("drizzle-orm/sqlite-core").SQLiteColumn<{
+        fetchedAt: import("drizzle-orm/pg-core").PgColumn<{
             name: "fetched_at";
             tableName: "news_cache";
             dataType: "date";
-            columnType: "SQLiteTimestamp";
+            columnType: "PgTimestamp";
             data: Date;
-            driverParam: number;
+            driverParam: string;
             notNull: true;
             hasDefault: true;
             isPrimaryKey: false;
             isAutoincrement: false;
-            hasRuntimeDefault: true;
+            hasRuntimeDefault: false;
             enumValues: undefined;
             baseColumn: never;
             identity: undefined;
             generated: undefined;
         }, {}, {}>;
     };
-    dialect: "sqlite";
+    dialect: "pg";
 }>;

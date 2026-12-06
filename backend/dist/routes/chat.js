@@ -4,7 +4,7 @@ import { conversations, reports } from '../db/schema.js';
 import { eq, and } from 'drizzle-orm';
 import { requireAuth } from '../middleware/auth.js';
 import { chatLimiter } from '../middleware/rateLimit.js';
-import { chatMessageSchema } from '../utils/validation.js';
+import { chatMessageSchema, isUuid } from '../utils/validation.js';
 import { createSSEResponse } from '../utils/sse.js';
 import { streamGeminiChat } from '../services/geminiService.js';
 import { buildChatSystemPrompt } from '../prompts/index.js';
@@ -17,6 +17,10 @@ function getParam(val) {
 chatRouter.post('/report/:reportId/chat', requireAuth, chatLimiter, async (req, res) => {
     try {
         const reportId = getParam(req.params.reportId);
+        if (!isUuid(reportId)) {
+            res.status(404).json({ error: 'NOT_FOUND' });
+            return;
+        }
         const userId = req.user.id;
         const parseResult = chatMessageSchema.safeParse(req.body);
         if (!parseResult.success) {
@@ -92,6 +96,10 @@ chatRouter.post('/report/:reportId/chat', requireAuth, chatLimiter, async (req, 
 chatRouter.get('/report/:reportId/chat', requireAuth, async (req, res) => {
     try {
         const reportId = getParam(req.params.reportId);
+        if (!isUuid(reportId)) {
+            res.status(404).json({ error: 'NOT_FOUND' });
+            return;
+        }
         const userId = req.user.id;
         const [conversation] = await db.select().from(conversations).where(and(eq(conversations.reportId, reportId), eq(conversations.userId, userId))).limit(1);
         if (!conversation) {

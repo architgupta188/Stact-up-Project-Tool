@@ -1,4 +1,8 @@
 node_modules
+.vercel
+.env.local
+.env.*.local
 backend/sqlite.db
 backend/.env.backup
 
+.env*

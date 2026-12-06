@@ -5,7 +5,7 @@ import { reports } from '../db/schema.js';
 import { eq, desc, and } from 'drizzle-orm';
 import { requireAuth, optionalAuth, type AuthRequest } from '../middleware/auth.js';
 import { reportGenerationLimiter } from '../middleware/rateLimit.js';
-import { reportInputSchema } from '../utils/validation.js';
+import { reportInputSchema, isUuid } from '../utils/validation.js';
 import { createSSEResponse } from '../utils/sse.js';
 import { runPipeline } from '../services/pipelineService.js';
 
@@ -41,9 +41,7 @@ reportRouter.post('/generate', requireAuth, reportGenerationLimiter, async (req:
     }).returning();
 
     const sse = createSSEResponse(res);
-    runPipeline(report.id, input, sse).catch(err => {
-      console.error('Pipeline error:', err);
-    });
+    await runPipeline(report.id, input, sse);
   } catch (err: any) {
     console.error('API Error in /generate:', err);
     if (!res.headersSent) {
@@ -56,6 +54,10 @@ reportRouter.post('/generate', requireAuth, reportGenerationLimiter, async (req:
 reportRouter.get('/:reportId', optionalAuth, async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const reportId = getParam(req.params.reportId);
+    if (!isUuid(reportId)) {
+      res.status(404).json({ error: 'NOT_FOUND' });
+      return;
+    }
     const [report] = await db.select().from(reports).where(eq(reports.id, reportId)).limit(1);
 
     if (!report) {
@@ -114,6 +116,10 @@ reportRouter.get('/', requireAuth, async (req: AuthRequest, res: Response): Prom
 reportRouter.post('/:reportId/share', requireAuth, async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const reportId = getParam(req.params.reportId);
+    if (!isUuid(reportId)) {
+      res.status(404).json({ error: 'NOT_FOUND' });
+      return;
+    }
     const userId = req.user!.id;
 
     const [report] = await db.select().from(reports).where(
@@ -149,6 +155,10 @@ reportRouter.post('/:reportId/share', requireAuth, async (req: AuthRequest, res:
 reportRouter.delete('/:reportId', requireAuth, async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const reportId = getParam(req.params.reportId);
+    if (!isUuid(reportId)) {
+      res.status(404).json({ error: 'NOT_FOUND' });
+      return;
+    }
     const userId = req.user!.id;
 
     const [report] = await db.select().from(reports).where(

@@ -76,3 +76,4 @@ export declare const reportInputSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
 export declare const chatMessageSchema: z.ZodObject<{
     message: z.ZodString;
 }, z.core.$strip>;
+export declare function isUuid(value: string): boolean;

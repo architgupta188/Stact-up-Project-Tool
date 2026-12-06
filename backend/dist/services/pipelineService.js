@@ -49,12 +49,16 @@ export async function runStartupPipeline(reportId, input, sse) {
         const reportSections = await callGemini(buildStartupReportPrompt(input, scoreResult, newsContext, schemeContext));
         const compositeScore = scoreResult.compositeScore != null ? Math.round(Number(scoreResult.compositeScore)) : Math.round(Object.values(scoreResult.scores || {}).reduce((sum, s) => sum + (Number(s.score) || 0), 0) / 10 * 10);
         const verdict = compositeScore >= 70 ? 'go' : compositeScore >= 40 ? 'revise' : 'no-go';
+        const rawVerdict = typeof scoreResult.verdict === 'string' ? scoreResult.verdict.toLowerCase() : '';
+        const normalizedVerdict = rawVerdict === 'go' || rawVerdict === 'revise' || rawVerdict === 'no-go' || rawVerdict === 'na'
+            ? rawVerdict
+            : verdict;
         const outputData = {
             role: 'startup',
             generatedAt: new Date().toISOString(),
             dimensionScores: scoreResult.scores || {},
             compositeScore,
-            verdict: scoreResult.verdict || verdict,
+            verdict: normalizedVerdict,
             verdictRationale: scoreResult.verdictRationale || reportSections.finalVerdict || 'Analysis complete.',
             confidencePercentage: scoreResult.confidencePercentage || 70,
             topVerdictReasons: scoreResult.topVerdictReasons || [],

@@ -1,5 +1,8 @@
 import { env } from '../config/env.js';
 export async function fetchNews(keywords, country) {
+    if (!env.NEWS_API_KEY || env.NEWS_API_KEY === 'enter your api') {
+        return [];
+    }
     const query = keywords.join(' OR ');
     try {
         const url = new URL('https://newsapi.org/v2/everything');

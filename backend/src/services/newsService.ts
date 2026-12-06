@@ -9,6 +9,9 @@ interface NewsArticle {
 }
 
 export async function fetchNews(keywords: string[], country?: string): Promise<NewsArticle[]> {
+  if (!env.NEWS_API_KEY || env.NEWS_API_KEY === 'enter your api') {
+    return [];
+  }
   const query = keywords.join(' OR ');
   try {
     const url = new URL('https://newsapi.org/v2/everything');

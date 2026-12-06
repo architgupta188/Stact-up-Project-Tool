@@ -37,4 +37,8 @@ export const reportInputSchema = z.discriminatedUnion('role', [
 export const chatMessageSchema = z.object({
     message: z.string().min(1).max(1000),
 });
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export function isUuid(value) {
+    return UUID_REGEX.test(value);
+}
 //# sourceMappingURL=validation.js.map
