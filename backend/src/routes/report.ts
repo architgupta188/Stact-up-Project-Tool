@@ -8,11 +8,19 @@ import { reportGenerationLimiter } from '../middleware/rateLimit.js';
 import { reportInputSchema, isUuid } from '../utils/validation.js';
 import { createSSEResponse } from '../utils/sse.js';
 import { runPipeline } from '../services/pipelineService.js';
+import { env } from '../config/env.js';
 
 export const reportRouter = Router();
 
 function getParam(val: string | string[] | undefined): string {
   return Array.isArray(val) ? val[0]! : val ?? '';
+}
+
+function getShareBaseUrl(req: AuthRequest): string {
+  if (req.headers.origin) return req.headers.origin;
+  if (process.env.VERCEL_PROJECT_PRODUCTION_URL) return `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`;
+  if (process.env.VERCEL_URL) return `https://${process.env.VERCEL_URL}`;
+  return env.FRONTEND_URL;
 }
 
 // POST /api/report/generate
@@ -47,6 +55,39 @@ reportRouter.post('/generate', requireAuth, reportGenerationLimiter, async (req:
     if (!res.headersSent) {
       res.status(500).json({ error: 'INTERNAL_ERROR', message: err.message });
     }
+  }
+});
+
+// GET /api/report/share/:shareToken (public read-only shared report)
+reportRouter.get('/share/:shareToken', async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    const shareToken = getParam(req.params.shareToken);
+    if (!isUuid(shareToken)) {
+      res.status(404).json({ error: 'NOT_FOUND' });
+      return;
+    }
+
+    const [report] = await db.select().from(reports).where(eq(reports.shareToken, shareToken)).limit(1);
+    if (!report) {
+      res.status(404).json({ error: 'NOT_FOUND' });
+      return;
+    }
+
+    res.json({
+      id: report.id,
+      role: report.role,
+      status: report.status,
+      inputData: report.inputData,
+      outputData: report.outputData,
+      score: report.score,
+      verdict: report.verdict,
+      shareToken: null,
+      isShared: true,
+      ideaName: report.ideaName,
+      createdAt: report.createdAt,
+    });
+  } catch (err: any) {
+    res.status(500).json({ error: 'INTERNAL_ERROR', message: err.message });
   }
 });
 
@@ -131,10 +172,12 @@ reportRouter.post('/:reportId/share', requireAuth, async (req: AuthRequest, res:
       return;
     }
 
+    const baseUrl = getShareBaseUrl(req);
+
     if (report.shareToken) {
       res.json({
         shareToken: report.shareToken,
-        shareUrl: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/share/${report.shareToken}`,
+        shareUrl: `${baseUrl}/share/${report.shareToken}`,
       });
       return;
     }
@@ -144,7 +187,7 @@ reportRouter.post('/:reportId/share', requireAuth, async (req: AuthRequest, res:
 
     res.json({
       shareToken,
-      shareUrl: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/share/${shareToken}`,
+      shareUrl: `${baseUrl}/share/${shareToken}`,
     });
   } catch (err: any) {
     res.status(500).json({ error: 'INTERNAL_ERROR', message: err.message });

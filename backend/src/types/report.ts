@@ -1,16 +1,22 @@
 // ── Enums ──
 
 export const INDUSTRIES = [
-  'Agriculture', 'CleanTech', 'Construction & Real Estate', 'D2C / E-commerce',
-  'Deep Tech', 'EdTech', 'FinTech', 'FoodTech', 'Government / GovTech',
-  'HealthTech', 'HR & Future of Work', 'Legal Tech', 'Logistics & Supply Chain',
-  'Manufacturing', 'Media & Entertainment', 'Mobility & EV', 'Retail & Consumer',
-  'SaaS / B2B Software', 'Social Impact', 'Travel & Hospitality'
+  'AI / Machine Learning', 'Agriculture', 'Biotech / Life Sciences', 'CleanTech',
+  'Construction & Real Estate', 'Creator Economy', 'Cybersecurity',
+  'D2C / E-commerce', 'Deep Tech', 'Developer Tools / Infra', 'EdTech',
+  'FinTech', 'FoodTech', 'Government / GovTech', 'HealthTech',
+  'HR & Future of Work', 'Legal Tech', 'Logistics & Supply Chain',
+  'Manufacturing', 'Media & Entertainment', 'Mobility & EV',
+  'Retail & Consumer', 'Robotics & Automation', 'SaaS / B2B Software',
+  'Social Impact', 'SpaceTech / Defense', 'Travel & Hospitality', 'Other'
 ] as const;
 
 export const BUSINESS_MODELS = [
-  'SaaS', 'Marketplace', 'D2C / E-commerce', 'Service Business',
-  'Hardware / IoT', 'Subscription', 'Freemium', 'Transactional', 'Other'
+  'SaaS', 'Usage-Based / Consumption', 'Outcome-Based / AI Agents',
+  'API / Developer Platform', 'Marketplace', 'D2C / E-commerce',
+  'B2B Enterprise Licensing', 'Subscription', 'Freemium',
+  'Service Business', 'Hardware / IoT', 'Advertising / Media',
+  'Affiliate / Commission', 'Transactional', 'Other'
 ] as const;
 
 export const STARTUP_STAGES = [

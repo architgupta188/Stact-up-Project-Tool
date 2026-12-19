@@ -14,9 +14,9 @@ const DIMENSION_LABELS = {
 };
 
 function getScoreColor(score) {
-  if (score >= 7) return 'text-emerald-400';
-  if (score >= 4) return 'text-amber-400';
-  return 'text-red-400';
+  if (score >= 7) return 'text-emerald-700';
+  if (score >= 4) return 'text-amber-700';
+  return 'text-red-700';
 }
 
 function getBarColor(score) {
@@ -26,10 +26,10 @@ function getBarColor(score) {
 }
 
 function getStatusLabel(score) {
-  if (score >= 8) return { text: 'Strong', color: 'bg-emerald-500/10 text-emerald-400' };
-  if (score >= 6) return { text: 'Good', color: 'bg-blue-500/10 text-blue-400' };
-  if (score >= 4) return { text: 'Fair', color: 'bg-amber-500/10 text-amber-400' };
-  return { text: 'Weak', color: 'bg-red-500/10 text-red-400' };
+  if (score >= 8) return { text: 'Strong', color: 'bg-emerald-50 text-emerald-700 border border-emerald-200' };
+  if (score >= 6) return { text: 'Good', color: 'bg-blue-50 text-blue-700 border border-blue-200' };
+  if (score >= 4) return { text: 'Fair', color: 'bg-amber-50 text-amber-700 border border-amber-200' };
+  return { text: 'Weak', color: 'bg-red-50 text-red-700 border border-red-200' };
 }
 
 export default function DimensionScores({ scores }) {
@@ -49,24 +49,24 @@ export default function DimensionScores({ scores }) {
             transition={{ delay: i * 0.05 }}
             className="glass-card-hover p-4"
           >
-            <div className="flex items-center justify-between mb-2">
-              <div className="flex items-center gap-2">
-                <span className="text-sm">{config.emoji}</span>
-                <span className="text-xs font-medium">{config.label}</span>
+            <div className="flex items-center justify-between mb-2 gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="text-sm shrink-0">{config.emoji}</span>
+                <span className="text-xs font-semibold text-slate-800 truncate">{config.label}</span>
               </div>
-              <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${status.color}`}>
+              <span className={`text-[11px] px-2 py-0.5 rounded-full font-medium shrink-0 ${status.color}`}>
                 {status.text}
               </span>
             </div>
 
-            <div className="flex items-end gap-2 mb-2">
-              <span className={`font-syne text-2xl font-bold ${getScoreColor(val.score)}`}>
+            <div className="flex items-end gap-1.5 mb-2">
+              <span className={`font-syne text-2xl font-bold tabular-nums ${getScoreColor(val.score)}`}>
                 {val.score}
               </span>
-              <span className="text-xs text-muted-foreground mb-1">/10</span>
+              <span className="text-xs text-slate-400 mb-1 tabular-nums">/10</span>
             </div>
 
-            <div className="score-bar mb-2">
+            <div className="score-bar mb-2.5">
               <motion.div
                 className={`score-bar-fill ${getBarColor(val.score)}`}
                 initial={{ width: '0%' }}
@@ -75,7 +75,7 @@ export default function DimensionScores({ scores }) {
               />
             </div>
 
-            <p className="text-[11px] text-muted-foreground leading-relaxed line-clamp-2">{val.rationale}</p>
+            <p className="text-[11px] text-slate-500 leading-relaxed line-clamp-2">{val.rationale}</p>
           </motion.div>
         );
       })}

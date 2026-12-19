@@ -15,8 +15,10 @@ export default {
     },
     extend: {
       fontFamily: {
-        syne: ["Syne", "sans-serif"],
-        dmsans: ["DM Sans", "sans-serif"],
+        syne: ['"Plus Jakarta Sans"', 'Inter', 'sans-serif'],
+        dmsans: ['Inter', 'sans-serif'],
+        sans: ['Inter', 'sans-serif'],
+        mono: ['"JetBrains Mono"', 'monospace'],
       },
       colors: {
         border: "hsl(var(--border))",
@@ -53,9 +55,9 @@ export default {
           foreground: "hsl(var(--card-foreground))",
         },
         status: {
-          go: "#00DF82",
-          revise: "#F6C144",
-          nogo: "#FF4A4A",
+          go: "#10B981",
+          revise: "#F59E0B",
+          nogo: "#EF4444",
         },
       },
       borderRadius: {

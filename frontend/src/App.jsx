@@ -28,6 +28,7 @@ export default function App() {
         <Route path="/" element={<Landing />} />
         <Route path="/login" element={<Auth type="login" />} />
         <Route path="/signup" element={<Auth type="signup" />} />
+        <Route path="/share/:shareToken" element={<Report isShared />} />
 
         {/* Onboarding (auth-aware but still accessible) */}
         <Route path="/onboard" element={<Onboard />} />

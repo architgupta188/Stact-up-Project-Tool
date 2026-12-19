@@ -1,4 +1,4 @@
-import { getGeminiPro } from '../config/gemini.js';
+import { getGeminiPro, getGeminiChat } from '../config/gemini.js';
 
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -14,7 +14,7 @@ export async function callGemini(prompt: string, maxRetries = 2): Promise<any> {
       try {
         return JSON.parse(text);
       } catch {
-        const jsonMatch = text.match(/\{[\s\S]*\}/);
+        const jsonMatch = text.match(/(\{[\s\S]*\}|\[[\s\S]*\])/);
         if (jsonMatch) {
           try {
             return JSON.parse(jsonMatch[0]);
@@ -48,10 +48,10 @@ export async function* streamGeminiChat(
     parts: [{ text: msg.content }],
   }));
 
-  const chat = getGeminiPro().startChat({
+  const chat = getGeminiChat().startChat({
     history: [
       { role: 'user', parts: [{ text: systemPrompt }] },
-      { role: 'model', parts: [{ text: 'Understood. I will act as the report analyst and answer questions based on the report data.' }] },
+      { role: 'model', parts: [{ text: 'Understood. I will act as the report analyst and answer questions clearly in Markdown based on the report data.' }] },
       ...chatHistory,
     ],
   });

@@ -1,42 +1,69 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ArrowLeft, ArrowRight, Rocket, Loader2 } from 'lucide-react';
-import { useAuthStore } from '../store/authStore';
+import { ArrowLeft, ArrowRight, Rocket, Loader2, AlertCircle, Check, Info } from 'lucide-react';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { useReportStore } from '../store/reportStore';
+import { submitReportGeneration } from '../lib/sse';
 import { INDUSTRIES, BUSINESS_MODELS, STARTUP_STAGES, BUDGETS, MVP_STATUSES } from '../types/report';
+
+const DRAFT_KEY = 'ventureiq_startup_draft';
+
+const EMPTY_FORM = {
+  ideaName: '',
+  problemStatement: '',
+  targetUsers: '',
+  industry: '',
+  businessModel: '',
+  countryRegion: '',
+  stage: '',
+  budget: '',
+  mvpStatus: '',
+  knownCompetitors: '',
+};
+
+const STEPS = [
+  { id: 1, label: 'The Idea' },
+  { id: 2, label: 'Context' },
+  { id: 3, label: 'Review' },
+];
+
+function loadDraft() {
+  try {
+    const saved = localStorage.getItem(DRAFT_KEY);
+    return saved ? { ...EMPTY_FORM, ...JSON.parse(saved) } : EMPTY_FORM;
+  } catch {
+    return EMPTY_FORM;
+  }
+}
 
 export default function StartupForm() {
   const navigate = useNavigate();
-  const { token } = useAuthStore();
-  const { setReportId, setStatus, setPipelineStep } = useReportStore();
+  const reportStore = useReportStore();
   const [step, setStep] = useState(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errors, setErrors] = useState({});
+  const [submitError, setSubmitError] = useState('');
 
-  const [form, setForm] = useState({
-    ideaName: '',
-    problemStatement: '',
-    targetUsers: '',
-    industry: '',
-    businessModel: '',
-    countryRegion: '',
-    stage: '',
-    budget: '',
-    mvpStatus: '',
-    knownCompetitors: '',
-  });
+  const [form, setForm] = useState(loadDraft);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(DRAFT_KEY, JSON.stringify(form));
+    } catch { /* ignore quota errors */ }
+  }, [form]);
 
   const updateField = (field, value) => {
     setForm(prev => ({ ...prev, [field]: value }));
     setErrors(prev => ({ ...prev, [field]: '' }));
+    setSubmitError('');
   };
 
   const validatePage1 = () => {
     const errs = {};
-    if (!form.ideaName || form.ideaName.length < 3) errs.ideaName = 'Idea name must be at least 3 characters';
-    if (!form.problemStatement || form.problemStatement.length < 50) errs.problemStatement = 'Problem statement must be at least 50 characters';
-    if (!form.targetUsers || form.targetUsers.length < 10) errs.targetUsers = 'Please describe your target users (at least 10 characters)';
+    if (!form.ideaName || form.ideaName.trim().length < 3) errs.ideaName = 'Idea name must be at least 3 characters';
+    if (!form.problemStatement || form.problemStatement.trim().length < 50) errs.problemStatement = 'Problem statement must be at least 50 characters';
+    if (!form.targetUsers || form.targetUsers.trim().length < 10) errs.targetUsers = 'Please describe your target users (at least 10 characters)';
     if (!form.industry) errs.industry = 'Please select an industry';
     if (!form.businessModel) errs.businessModel = 'Please select a business model';
     setErrors(errs);
@@ -45,7 +72,7 @@ export default function StartupForm() {
 
   const validatePage2 = () => {
     const errs = {};
-    if (!form.countryRegion) errs.countryRegion = 'Please enter your country or region';
+    if (!form.countryRegion || form.countryRegion.trim().length < 2) errs.countryRegion = 'Please enter your country or region';
     if (!form.stage) errs.stage = 'Please select your startup stage';
     if (!form.budget) errs.budget = 'Please select your budget range';
     if (!form.mvpStatus) errs.mvpStatus = 'Please select your MVP status';
@@ -60,190 +87,196 @@ export default function StartupForm() {
 
   const handleSubmit = async () => {
     setIsSubmitting(true);
-    setStatus('generating');
+    setSubmitError('');
 
     try {
-      const response = await fetch('/api/report/generate', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
+      await submitReportGeneration({
+        payload: { role: 'startup', ...form },
+        navigate,
+        reportStore,
+        onSuccessComplete: () => {
+          localStorage.removeItem(DRAFT_KEY);
         },
-        body: JSON.stringify({ role: 'startup', ...form }),
-      });
-
-      if (response.status === 422) {
-        const data = await response.json();
-        alert('Validation error: ' + JSON.stringify(data.fields));
-        setIsSubmitting(false);
-        setStatus('idle');
-        return;
-      }
-
-      if (response.status === 429) {
-        alert('Rate limit reached. Please wait and try again.');
-        setIsSubmitting(false);
-        setStatus('idle');
-        return;
-      }
-
-      if (response.status === 401) {
-        useAuthStore.getState().clearAuth();
-        alert('Your session has expired. Please log in again.');
-        return;
-      }
-
-      if (!response.ok) {
-        const errText = await response.text().catch(() => 'Unknown error');
-        alert(`Server error (${response.status}): ${errText}`);
-        setIsSubmitting(false);
-        setStatus('idle');
-        return;
-      }
-
-      // Navigate to generating page immediately
-      // Read SSE stream in background
-      const reader = response.body?.getReader();
-      const decoder = new TextDecoder();
-
-      if (!reader) throw new Error('No response body');
-
-      // Navigate to generating page right away
-      let navigatedToReport = false;
-
-      const processStream = async () => {
-        try {
-          while (true) {
-            const { done, value } = await reader.read();
-            if (done) break;
-
-            const text = decoder.decode(value, { stream: true });
-            const lines = text.split('\n');
-
-            for (const line of lines) {
-              if (line.startsWith('data: ')) {
-                try {
-                  const data = JSON.parse(line.slice(6));
-
-                  if (data.event === 'pipeline_start' && data.reportId) {
-                    setReportId(data.reportId);
-                  } else if (data.event === 'pipeline_step') {
-                    setPipelineStep(data.step, data.label);
-                  } else if (data.event === 'pipeline_complete' && !navigatedToReport) {
-                    navigatedToReport = true;
-                    setStatus('complete');
-                    setReportId(data.reportId);
-                    navigate(`/report/${data.reportId}`);
-                  } else if (data.event === 'pipeline_error') {
-                    setStatus('error');
-                  }
-                } catch { /* ignore */ }
-              }
-            }
+        onValidationError: (fields) => {
+          const mapped = {};
+          for (const [k, msgs] of Object.entries(fields)) {
+            if (Array.isArray(msgs) && msgs.length) mapped[k] = msgs[0];
           }
-        } catch (err) {
-          console.error('Stream error:', err);
-          setStatus('error');
-        }
-      };
-
-      // Start processing in background and navigate
-      processStream();
-      navigate('/generating');
-
+          setErrors(mapped);
+        },
+      });
     } catch (err) {
-      console.error(err);
-      setStatus('error');
-      alert('Failed to connect. Make sure the backend is running.');
+      setSubmitError(err.message || 'Failed to generate report.');
       setIsSubmitting(false);
     }
   };
 
   const inputClass = (field) =>
-    `w-full px-4 py-3 rounded-xl bg-background border ${errors[field] ? 'border-destructive' : 'border-border'} text-foreground placeholder:text-muted-foreground/50 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all`;
+    `w-full h-11 px-3.5 py-2.5 rounded-xl bg-white border text-sm ${
+      errors[field]
+        ? 'border-red-300 focus:ring-red-500/20 focus:border-red-500'
+        : 'border-slate-200 focus:ring-emerald-500/20 focus:border-emerald-500'
+    } text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 transition-all`;
 
-  const selectClass = (field) =>
-    `w-full px-4 py-3 rounded-xl bg-background border ${errors[field] ? 'border-destructive' : 'border-border'} text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all appearance-none cursor-pointer`;
+  const textareaClass = (field) =>
+    `w-full px-3.5 py-2.5 rounded-xl bg-white border text-sm ${
+      errors[field]
+        ? 'border-red-300 focus:ring-red-500/20 focus:border-red-500'
+        : 'border-slate-200 focus:ring-emerald-500/20 focus:border-emerald-500'
+    } text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 transition-all resize-none`;
+
+  const selectTriggerClass = (field) =>
+    errors[field]
+      ? 'border-red-300 focus:ring-red-500/20 focus:border-red-500'
+      : '';
 
   return (
-    <div className="min-h-screen bg-background pt-24 pb-16 px-4">
+    <div className="min-h-screen bg-slate-50 pt-24 pb-16 px-4">
       <div className="max-w-2xl mx-auto">
-        {/* Progress */}
-        <div className="flex items-center justify-center gap-2 mb-10">
-          {[1, 2, 3].map((s) => (
-            <div key={s} className="flex items-center gap-2">
-              <div className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold transition-all ${
-                s === step ? 'bg-primary text-primary-foreground scale-110' :
-                s < step ? 'bg-primary/20 text-primary' : 'bg-card border border-border text-muted-foreground'
-              }`}>
-                {s}
+        {/* Step Progress Indicator */}
+        <div className="flex items-center justify-center mb-8">
+          {STEPS.map((s, idx) => {
+            const isActive = s.id === step;
+            const isDone = s.id < step;
+            return (
+              <div key={s.id} className="flex items-center">
+                <div className="flex items-center gap-2.5">
+                  <div
+                    className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold transition-all ${
+                      isActive
+                        ? 'bg-emerald-600 text-white ring-4 ring-emerald-500/15'
+                        : isDone
+                          ? 'bg-emerald-100 text-emerald-700 border border-emerald-200'
+                          : 'bg-white border border-slate-200 text-slate-400'
+                    }`}
+                  >
+                    {isDone ? <Check className="w-4 h-4" /> : s.id}
+                  </div>
+                  <span
+                    className={`text-xs font-medium hidden sm:inline ${
+                      isActive ? 'text-slate-900 font-semibold' : isDone ? 'text-emerald-700' : 'text-slate-400'
+                    }`}
+                  >
+                    {s.label}
+                  </span>
+                </div>
+                {idx < STEPS.length - 1 && (
+                  <div className={`w-10 sm:w-14 h-0.5 mx-3 rounded-full transition-colors ${isDone ? 'bg-emerald-500' : 'bg-slate-200'}`} />
+                )}
               </div>
-              {s < 3 && <div className={`w-12 h-0.5 ${s < step ? 'bg-primary' : 'bg-border'} transition-all`} />}
-            </div>
-          ))}
+            );
+          })}
         </div>
 
         <AnimatePresence mode="wait">
           <motion.div
             key={step}
-            initial={{ opacity: 0, x: 20 }}
+            initial={{ opacity: 0, x: 16 }}
             animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -20 }}
-            transition={{ duration: 0.3 }}
-            className="bg-card border border-border rounded-2xl p-8 shadow-xl"
+            exit={{ opacity: 0, x: -16 }}
+            transition={{ duration: 0.25 }}
+            className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 shadow-sm"
           >
             {/* Page 1: The Idea */}
             {step === 1 && (
-              <div className="space-y-6">
-                <div>
-                  <h2 className="font-syne text-2xl font-bold flex items-center gap-2">
-                    <Rocket className="w-6 h-6 text-primary" />
-                    The Idea
-                  </h2>
-                  <p className="text-sm text-muted-foreground mt-1">Tell us about your startup idea.</p>
+              <div className="space-y-5">
+                <div className="pb-4 border-b border-slate-100">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-600">
+                      <Rocket className="w-4.5 h-4.5" />
+                    </div>
+                    <div>
+                      <h2 className="font-syne text-xl sm:text-2xl font-bold text-slate-900">
+                        The Idea
+                      </h2>
+                      <p className="text-sm text-slate-500">Tell us about your startup concept and target audience.</p>
+                    </div>
+                  </div>
                 </div>
 
-                <div className="space-y-1">
-                  <label className="text-sm font-medium">Idea Name <span className="text-destructive">*</span></label>
-                  <input className={inputClass('ideaName')} placeholder="e.g. QuickDeliver — hyperlocal 15-min delivery" maxLength={80}
-                    value={form.ideaName} onChange={e => updateField('ideaName', e.target.value)} />
-                  {errors.ideaName && <p className="text-xs text-destructive mt-1">{errors.ideaName}</p>}
-                  <p className="text-xs text-muted-foreground text-right">{form.ideaName.length}/80</p>
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <label className="text-sm font-medium text-slate-700">
+                      Idea Name <span className="text-red-500">*</span>
+                    </label>
+                    <span className="text-xs text-slate-400 tabular-nums">{form.ideaName.length}/80</span>
+                  </div>
+                  <input
+                    className={inputClass('ideaName')}
+                    placeholder="e.g. QuickDeliver — hyperlocal 15-min delivery"
+                    maxLength={80}
+                    value={form.ideaName}
+                    onChange={e => updateField('ideaName', e.target.value)}
+                  />
+                  {errors.ideaName && <p className="text-xs text-red-600 font-medium">{errors.ideaName}</p>}
                 </div>
 
-                <div className="space-y-1">
-                  <label className="text-sm font-medium">Problem Statement <span className="text-destructive">*</span></label>
-                  <textarea className={`${inputClass('problemStatement')} min-h-[120px] resize-none`}
-                    placeholder="What problem does your idea solve? Be specific about who has this problem and why it matters. The more detail, the better the analysis."
-                    maxLength={500} value={form.problemStatement} onChange={e => updateField('problemStatement', e.target.value)} />
-                  {errors.problemStatement && <p className="text-xs text-destructive mt-1">{errors.problemStatement}</p>}
-                  <p className={`text-xs text-right ${form.problemStatement.length < 50 ? 'text-destructive' : 'text-muted-foreground'}`}>{form.problemStatement.length}/500 (min 50)</p>
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <label className="text-sm font-medium text-slate-700">
+                      Problem Statement <span className="text-red-500">*</span>
+                    </label>
+                    <span className={`text-xs tabular-nums ${form.problemStatement.length < 50 ? 'text-amber-600 font-medium' : 'text-slate-400'}`}>
+                      {form.problemStatement.length}/500 (min 50)
+                    </span>
+                  </div>
+                  <textarea
+                    className={`${textareaClass('problemStatement')} min-h-[120px]`}
+                    placeholder="What problem does your idea solve? Be specific about who has this problem and why it matters. The more detail, the sharper the analysis."
+                    maxLength={500}
+                    value={form.problemStatement}
+                    onChange={e => updateField('problemStatement', e.target.value)}
+                  />
+                  {errors.problemStatement && <p className="text-xs text-red-600 font-medium">{errors.problemStatement}</p>}
                 </div>
 
-                <div className="space-y-1">
-                  <label className="text-sm font-medium">Target Users <span className="text-destructive">*</span></label>
-                  <input className={inputClass('targetUsers')} placeholder="e.g. College students in Tier-2 Indian cities aged 18-24" maxLength={200}
-                    value={form.targetUsers} onChange={e => updateField('targetUsers', e.target.value)} />
-                  {errors.targetUsers && <p className="text-xs text-destructive mt-1">{errors.targetUsers}</p>}
+                <div className="space-y-1.5">
+                  <label className="text-sm font-medium text-slate-700">
+                    Target Users <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    className={inputClass('targetUsers')}
+                    placeholder="e.g. College students in Tier-2 Indian cities aged 18–24"
+                    maxLength={200}
+                    value={form.targetUsers}
+                    onChange={e => updateField('targetUsers', e.target.value)}
+                  />
+                  {errors.targetUsers && <p className="text-xs text-red-600 font-medium">{errors.targetUsers}</p>}
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="space-y-1">
-                    <label className="text-sm font-medium">Industry <span className="text-destructive">*</span></label>
-                    <select className={selectClass('industry')} value={form.industry} onChange={e => updateField('industry', e.target.value)}>
-                      <option value="">Select industry...</option>
-                      {INDUSTRIES.map(ind => <option key={ind} value={ind}>{ind}</option>)}
-                    </select>
-                    {errors.industry && <p className="text-xs text-destructive mt-1">{errors.industry}</p>}
+                  <div className="space-y-1.5">
+                    <label className="text-sm font-medium text-slate-700">
+                      Industry <span className="text-red-500">*</span>
+                    </label>
+                    <Select value={form.industry || undefined} onValueChange={v => updateField('industry', v)}>
+                      <SelectTrigger className={selectTriggerClass('industry')}>
+                        <SelectValue placeholder="Select industry..." />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {INDUSTRIES.map(ind => (
+                          <SelectItem key={ind} value={ind}>{ind}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    {errors.industry && <p className="text-xs text-red-600 font-medium">{errors.industry}</p>}
                   </div>
 
-                  <div className="space-y-1">
-                    <label className="text-sm font-medium">Business Model <span className="text-destructive">*</span></label>
-                    <select className={selectClass('businessModel')} value={form.businessModel} onChange={e => updateField('businessModel', e.target.value)}>
-                      <option value="">Select model...</option>
-                      {BUSINESS_MODELS.map(m => <option key={m} value={m}>{m}</option>)}
-                    </select>
-                    {errors.businessModel && <p className="text-xs text-destructive mt-1">{errors.businessModel}</p>}
+                  <div className="space-y-1.5">
+                    <label className="text-sm font-medium text-slate-700">
+                      Business Model <span className="text-red-500">*</span>
+                    </label>
+                    <Select value={form.businessModel || undefined} onValueChange={v => updateField('businessModel', v)}>
+                      <SelectTrigger className={selectTriggerClass('businessModel')}>
+                        <SelectValue placeholder="Select model..." />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {BUSINESS_MODELS.map(m => (
+                          <SelectItem key={m} value={m}>{m}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    {errors.businessModel && <p className="text-xs text-red-600 font-medium">{errors.businessModel}</p>}
                   </div>
                 </div>
               </div>
@@ -251,66 +284,102 @@ export default function StartupForm() {
 
             {/* Page 2: Context */}
             {step === 2 && (
-              <div className="space-y-6">
-                <div>
-                  <h2 className="font-syne text-2xl font-bold">Your Context</h2>
-                  <p className="text-sm text-muted-foreground mt-1">Help us understand where you are.</p>
+              <div className="space-y-5">
+                <div className="pb-4 border-b border-slate-100">
+                  <h2 className="font-syne text-xl sm:text-2xl font-bold text-slate-900">Your Context</h2>
+                  <p className="text-sm text-slate-500 mt-0.5">Help us calibrate schemes, benchmarks, and go-to-market advice.</p>
                 </div>
 
-                <div className="space-y-1">
-                  <label className="text-sm font-medium">Country / Region <span className="text-destructive">*</span></label>
-                  <input className={inputClass('countryRegion')} placeholder="e.g. India, Rajasthan"
-                    value={form.countryRegion} onChange={e => updateField('countryRegion', e.target.value)} />
-                  {errors.countryRegion && <p className="text-xs text-destructive mt-1">{errors.countryRegion}</p>}
+                <div className="space-y-1.5">
+                  <label className="text-sm font-medium text-slate-700">
+                    Country / Region <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    className={inputClass('countryRegion')}
+                    placeholder="e.g. India, Rajasthan"
+                    value={form.countryRegion}
+                    onChange={e => updateField('countryRegion', e.target.value)}
+                  />
+                  {errors.countryRegion && <p className="text-xs text-red-600 font-medium">{errors.countryRegion}</p>}
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="space-y-1">
-                    <label className="text-sm font-medium">Startup Stage <span className="text-destructive">*</span></label>
-                    <select className={selectClass('stage')} value={form.stage} onChange={e => updateField('stage', e.target.value)}>
-                      <option value="">Select stage...</option>
-                      {STARTUP_STAGES.map(s => <option key={s} value={s}>{s}</option>)}
-                    </select>
-                    {errors.stage && <p className="text-xs text-destructive mt-1">{errors.stage}</p>}
+                  <div className="space-y-1.5">
+                    <label className="text-sm font-medium text-slate-700">
+                      Startup Stage <span className="text-red-500">*</span>
+                    </label>
+                    <Select value={form.stage || undefined} onValueChange={v => updateField('stage', v)}>
+                      <SelectTrigger className={selectTriggerClass('stage')}>
+                        <SelectValue placeholder="Select stage..." />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {STARTUP_STAGES.map(s => (
+                          <SelectItem key={s} value={s}>{s}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    {errors.stage && <p className="text-xs text-red-600 font-medium">{errors.stage}</p>}
                   </div>
 
-                  <div className="space-y-1">
-                    <label className="text-sm font-medium">Monthly Budget <span className="text-destructive">*</span></label>
-                    <select className={selectClass('budget')} value={form.budget} onChange={e => updateField('budget', e.target.value)}>
-                      <option value="">Select budget...</option>
-                      {BUDGETS.map(b => <option key={b} value={b}>{b}</option>)}
-                    </select>
-                    {errors.budget && <p className="text-xs text-destructive mt-1">{errors.budget}</p>}
+                  <div className="space-y-1.5">
+                    <label className="text-sm font-medium text-slate-700">
+                      Monthly Budget <span className="text-red-500">*</span>
+                    </label>
+                    <Select value={form.budget || undefined} onValueChange={v => updateField('budget', v)}>
+                      <SelectTrigger className={selectTriggerClass('budget')}>
+                        <SelectValue placeholder="Select budget..." />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {BUDGETS.map(b => (
+                          <SelectItem key={b} value={b}>{b}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    {errors.budget && <p className="text-xs text-red-600 font-medium">{errors.budget}</p>}
                   </div>
                 </div>
 
-                <div className="space-y-1">
-                  <label className="text-sm font-medium">MVP Status <span className="text-destructive">*</span></label>
-                  <select className={selectClass('mvpStatus')} value={form.mvpStatus} onChange={e => updateField('mvpStatus', e.target.value)}>
-                    <option value="">Select MVP status...</option>
-                    {MVP_STATUSES.map(m => <option key={m} value={m}>{m}</option>)}
-                  </select>
-                  {errors.mvpStatus && <p className="text-xs text-destructive mt-1">{errors.mvpStatus}</p>}
+                <div className="space-y-1.5">
+                  <label className="text-sm font-medium text-slate-700">
+                    MVP Status <span className="text-red-500">*</span>
+                  </label>
+                  <Select value={form.mvpStatus || undefined} onValueChange={v => updateField('mvpStatus', v)}>
+                    <SelectTrigger className={selectTriggerClass('mvpStatus')}>
+                      <SelectValue placeholder="Select MVP status..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {MVP_STATUSES.map(m => (
+                        <SelectItem key={m} value={m}>{m}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {errors.mvpStatus && <p className="text-xs text-red-600 font-medium">{errors.mvpStatus}</p>}
                 </div>
 
-                <div className="space-y-1">
-                  <label className="text-sm font-medium">Known Competitors <span className="text-muted-foreground">(optional)</span></label>
-                  <textarea className={`${inputClass('knownCompetitors')} min-h-[80px] resize-none`}
-                    placeholder="List any competitors you know about..."
-                    maxLength={300} value={form.knownCompetitors} onChange={e => updateField('knownCompetitors', e.target.value)} />
+                <div className="space-y-1.5">
+                  <label className="text-sm font-medium text-slate-700">
+                    Known Competitors <span className="text-slate-400 font-normal">(optional)</span>
+                  </label>
+                  <textarea
+                    className={`${textareaClass('knownCompetitors')} min-h-[88px]`}
+                    placeholder="List any competitors or alternatives you know about..."
+                    maxLength={300}
+                    value={form.knownCompetitors}
+                    onChange={e => updateField('knownCompetitors', e.target.value)}
+                  />
                 </div>
               </div>
             )}
 
             {/* Page 3: Review */}
             {step === 3 && (
-              <div className="space-y-6">
-                <div>
-                  <h2 className="font-syne text-2xl font-bold">Review & Submit</h2>
-                  <p className="text-sm text-muted-foreground mt-1">Verify your details before we run the analysis.</p>
+              <div className="space-y-5">
+                <div className="pb-4 border-b border-slate-100">
+                  <h2 className="font-syne text-xl sm:text-2xl font-bold text-slate-900">Review &amp; Submit</h2>
+                  <p className="text-sm text-slate-500 mt-0.5">Verify your details before running the AI validation pipeline.</p>
                 </div>
 
-                <div className="space-y-3">
+                <div className="rounded-xl border border-slate-200 overflow-hidden divide-y divide-slate-100 bg-slate-50/50">
                   {[
                     { label: 'Idea Name', value: form.ideaName },
                     { label: 'Problem', value: form.problemStatement },
@@ -323,26 +392,36 @@ export default function StartupForm() {
                     { label: 'MVP Status', value: form.mvpStatus },
                     { label: 'Competitors', value: form.knownCompetitors || '—' },
                   ].map(({ label, value }) => (
-                    <div key={label} className="flex gap-4 py-2 border-b border-border/50 last:border-0">
-                      <span className="text-sm text-muted-foreground w-32 shrink-0">{label}</span>
-                      <span className="text-sm break-words">{value}</span>
+                    <div key={label} className="grid grid-cols-1 sm:grid-cols-3 gap-1 sm:gap-4 px-4 py-3 text-sm">
+                      <span className="text-slate-500 font-medium">{label}</span>
+                      <span className="sm:col-span-2 text-slate-900 break-words">{value}</span>
                     </div>
                   ))}
                 </div>
 
-                <p className="text-xs text-muted-foreground bg-muted/30 border border-border rounded-lg p-3">
-                  ⚠️ Analysis takes ~60 seconds. Government scheme info should be verified on official portals.
-                </p>
+                <div className="flex items-start gap-2.5 text-xs text-slate-600 bg-amber-50 border border-amber-200 rounded-xl p-3.5">
+                  <Info className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                  <span>
+                    Analysis takes ~60 seconds. Government scheme eligibility details should be verified on official portals.
+                  </span>
+                </div>
+
+                {submitError && (
+                  <div className="flex items-center gap-2.5 p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm">
+                    <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
+                    <span>{submitError}</span>
+                  </div>
+                )}
               </div>
             )}
           </motion.div>
         </AnimatePresence>
 
         {/* Navigation */}
-        <div className="flex justify-between mt-6">
+        <div className="flex items-center justify-between mt-6">
           <button
             onClick={() => step > 1 ? setStep(step - 1) : navigate('/onboard')}
-            className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm text-muted-foreground hover:text-foreground transition-colors"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-sm font-medium text-slate-600 hover:text-slate-900 hover:border-slate-300 shadow-xs transition-all"
           >
             <ArrowLeft className="w-4 h-4" /> Back
           </button>
@@ -350,7 +429,7 @@ export default function StartupForm() {
           {step < 3 ? (
             <button
               onClick={handleNext}
-              className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-primary text-primary-foreground font-medium hover:bg-primary/90 transition-colors"
+              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 shadow-sm transition-all"
             >
               Next <ArrowRight className="w-4 h-4" />
             </button>
@@ -358,7 +437,7 @@ export default function StartupForm() {
             <button
               onClick={handleSubmit}
               disabled={isSubmitting}
-              className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-primary text-primary-foreground font-semibold hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 shadow-sm transition-all disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {isSubmitting ? (
                 <><Loader2 className="w-4 h-4 animate-spin" /> Analysing...</>

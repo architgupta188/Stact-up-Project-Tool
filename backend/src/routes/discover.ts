@@ -1,7 +1,16 @@
-import { Router } from 'express';
+import { Router, type Response } from 'express';
+import { z } from 'zod';
 import { callGemini } from '../services/geminiService.js';
+import { requireAuth, type AuthRequest } from '../middleware/auth.js';
 
 const router = Router();
+
+const discoverInputSchema = z.object({
+  interests: z.array(z.string()).min(1),
+  skills: z.array(z.string()).min(1),
+  preferredDomain: z.string().optional(),
+  intent: z.enum(['build', 'join', 'explore']).optional(),
+});
 
 const STARTUP_DISCOVERY_PROMPT = `SYSTEM: You are VentureIQ's Startup Discovery Engine. Generate realistic, AI-powered startup matching results for a student/early-career professional looking to join a startup.
 
@@ -125,13 +134,14 @@ IMPORTANT:
 - Skills in roles should be specific (e.g., "React", "Python", "Figma", not generic)
 - Make the data feel real and specific to the student's domain preferences`;
 
-router.post('/discover', async (req: any, res) => {
+router.post('/discover', requireAuth, async (req: AuthRequest, res: Response) => {
   try {
-    const { interests, skills, preferredDomain, intent } = req.body;
-
-    if (!interests?.length || !skills?.length) {
-      return res.status(400).json({ error: 'Missing required profile fields' });
+    const parsed = discoverInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(422).json({ error: 'VALIDATION_ERROR', fields: parsed.error.flatten().fieldErrors });
     }
+
+    const { interests, skills, preferredDomain, intent } = parsed.data;
 
     const profile = JSON.stringify({
       interests,
@@ -140,7 +150,7 @@ router.post('/discover', async (req: any, res) => {
       intent: intent || 'join',
     }, null, 2);
 
-        const prompt = STARTUP_DISCOVERY_PROMPT.replace('{PROFILE}', profile);
+    const prompt = STARTUP_DISCOVERY_PROMPT.replace('{PROFILE}', profile);
     const result = await callGemini(prompt);
 
     return res.json(result);

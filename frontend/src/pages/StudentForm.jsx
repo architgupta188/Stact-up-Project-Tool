@@ -1,17 +1,24 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ArrowLeft, ArrowRight, GraduationCap, Loader2 } from 'lucide-react';
-import { useAuthStore } from '../store/authStore';
+import { ArrowLeft, ArrowRight, GraduationCap, Loader2, AlertCircle, Check } from 'lucide-react';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { useReportStore } from '../store/reportStore';
+import { submitReportGeneration } from '../lib/sse';
 import { INDUSTRIES, STUDENT_INTERESTS, STUDENT_SKILLS, STUDENT_BUDGETS } from '../types/report';
+
+const STEPS = [
+  { id: 1, label: 'Skills & Goals' },
+  { id: 2, label: 'Review' },
+];
 
 export default function StudentForm() {
   const navigate = useNavigate();
-  const { token } = useAuthStore();
-  const { setReportId, setStatus } = useReportStore();
+  const reportStore = useReportStore();
   const [step, setStep] = useState(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errors, setErrors] = useState({});
+  const [submitError, setSubmitError] = useState('');
 
   const [form, setForm] = useState({
     interests: [],
@@ -22,6 +29,7 @@ export default function StudentForm() {
   });
 
   const toggleItem = (list, item) => {
+    setErrors(prev => ({ ...prev, [list]: '' }));
     setForm(prev => ({
       ...prev,
       [list]: prev[list].includes(item)
@@ -30,160 +38,303 @@ export default function StudentForm() {
     }));
   };
 
-  const handleSubmit = async () => {
-    setIsSubmitting(true);
-    setStatus('generating');
-
-    try {
-      const response = await fetch('/api/report/generate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ role: 'student', ...form }),
-      });
-
-      if (response.status === 401) {
-        useAuthStore.getState().clearAuth();
-        alert('Your session has expired. Please log in again.');
-        return;
-      }
-
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        alert(`Analysis failed: ${errorData.error || response.statusText}${errorData.fields ? ' - ' + JSON.stringify(errorData.fields) : ''}`);
-        setIsSubmitting(false);
-        setStatus('idle');
-        return;
-      }
-
-      const reader = response.body?.getReader();
-      const decoder = new TextDecoder();
-      if (!reader) throw new Error('No response body');
-
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        const text = decoder.decode(value);
-        for (const line of text.split('\n')) {
-          if (line.startsWith('data: ')) {
-            try {
-              const data = JSON.parse(line.slice(6));
-              if (data.event === 'pipeline_start') { setReportId(data.reportId); navigate('/generating'); }
-              else if (data.event === 'pipeline_complete') { setStatus('complete'); navigate(`/report/${data.reportId}`); return; }
-              else if (data.event === 'pipeline_error') { setStatus('error'); alert(data.message); setIsSubmitting(false); return; }
-            } catch {}
-          }
-        }
-      }
-    } catch { alert('Connection error'); setIsSubmitting(false); }
+  const validateStep1 = () => {
+    const errs = {};
+    if (form.interests.length === 0) errs.interests = 'Select at least 1 interest';
+    if (form.skills.length === 0) errs.skills = 'Select at least 1 skill';
+    if (!form.preferredDomain) errs.preferredDomain = 'Select a preferred domain';
+    if (!form.budget) errs.budget = 'Select a budget';
+    if (!form.intent) errs.intent = 'Select your intent';
+    setErrors(errs);
+    return Object.keys(errs).length === 0;
   };
 
+  const handleNext = () => {
+    if (validateStep1()) setStep(2);
+  };
+
+  const handleSubmit = async () => {
+    setIsSubmitting(true);
+    setSubmitError('');
+
+    try {
+      await submitReportGeneration({
+        payload: { role: 'student', ...form },
+        navigate,
+        reportStore,
+      });
+    } catch (err) {
+      setSubmitError(err.message || 'Failed to generate student report.');
+      setIsSubmitting(false);
+    }
+  };
+
+  const selectTriggerClass = (field) =>
+    errors[field]
+      ? 'border-red-300 focus:ring-red-500/20 focus:border-red-500'
+      : '';
+
   return (
-    <div className="min-h-screen bg-background pt-24 pb-16 px-4">
+    <div className="min-h-screen bg-slate-50 pt-24 pb-16 px-4">
       <div className="max-w-2xl mx-auto">
-        <div className="flex items-center justify-center gap-2 mb-10">
-          {[1, 2].map(s => (
-            <div key={s} className="flex items-center gap-2">
-              <div className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold ${s === step ? 'bg-purple-500 text-white scale-110' : s < step ? 'bg-purple-500/20 text-purple-400' : 'bg-card border border-border text-muted-foreground'}`}>{s}</div>
-              {s < 2 && <div className={`w-12 h-0.5 ${s < step ? 'bg-purple-500' : 'bg-border'}`} />}
-            </div>
-          ))}
+        {/* Step Progress Indicator */}
+        <div className="flex items-center justify-center mb-8">
+          {STEPS.map((s, idx) => {
+            const isActive = s.id === step;
+            const isDone = s.id < step;
+            return (
+              <div key={s.id} className="flex items-center">
+                <div className="flex items-center gap-2.5">
+                  <div
+                    className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold transition-all ${
+                      isActive
+                        ? 'bg-purple-600 text-white ring-4 ring-purple-500/15'
+                        : isDone
+                          ? 'bg-purple-100 text-purple-700 border border-purple-200'
+                          : 'bg-white border border-slate-200 text-slate-400'
+                    }`}
+                  >
+                    {isDone ? <Check className="w-4 h-4" /> : s.id}
+                  </div>
+                  <span
+                    className={`text-xs font-medium hidden sm:inline ${
+                      isActive ? 'text-slate-900 font-semibold' : isDone ? 'text-purple-700' : 'text-slate-400'
+                    }`}
+                  >
+                    {s.label}
+                  </span>
+                </div>
+                {idx < STEPS.length - 1 && (
+                  <div className={`w-12 sm:w-16 h-0.5 mx-3 rounded-full transition-colors ${isDone ? 'bg-purple-600' : 'bg-slate-200'}`} />
+                )}
+              </div>
+            );
+          })}
         </div>
 
         <AnimatePresence mode="wait">
-          <motion.div key={step} initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="bg-card border border-border rounded-2xl p-8 shadow-xl">
+          <motion.div
+            key={step}
+            initial={{ opacity: 0, x: 16 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -16 }}
+            transition={{ duration: 0.25 }}
+            className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 shadow-sm"
+          >
             {step === 1 && (
-              <div className="space-y-6">
-                <div>
-                  <h2 className="font-syne text-2xl font-bold flex items-center gap-2"><GraduationCap className="w-6 h-6 text-purple-400" /> Your Profile</h2>
-                  <p className="text-sm text-muted-foreground mt-1">Tell us about your interests and skills.</p>
-                </div>
-
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">Interests</label>
-                  <div className="flex flex-wrap gap-2">
-                    {STUDENT_INTERESTS.map(int => (
-                      <button key={int} onClick={() => toggleItem('interests', int)}
-                        className={`px-3 py-1.5 rounded-full text-xs font-medium transition-all ${form.interests.includes(int) ? 'bg-purple-500 text-white' : 'bg-card border border-border text-muted-foreground hover:border-purple-500/50'}`}
-                      >{int}</button>
-                    ))}
+              <div className="space-y-5">
+                <div className="pb-4 border-b border-slate-100 space-y-3">
+                  <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+                    Upcoming Feature · Beta Testing
+                  </div>
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-9 h-9 rounded-xl bg-purple-50 border border-purple-200 flex items-center justify-center text-purple-600">
+                      <GraduationCap className="w-4.5 h-4.5" />
+                    </div>
+                    <div>
+                      <h2 className="font-syne text-xl sm:text-2xl font-bold text-slate-900">
+                        Your Profile
+                      </h2>
+                      <p className="text-sm text-slate-500">Tell us about your interests, strengths, and career goals.</p>
+                    </div>
                   </div>
                 </div>
 
                 <div className="space-y-2">
-                  <label className="text-sm font-medium">Skills</label>
+                  <label className="text-sm font-medium text-slate-700">
+                    Interests <span className="text-red-500">*</span>
+                  </label>
                   <div className="flex flex-wrap gap-2">
-                    {STUDENT_SKILLS.map(skill => (
-                      <button key={skill} onClick={() => toggleItem('skills', skill)}
-                        className={`px-3 py-1.5 rounded-full text-xs font-medium transition-all ${form.skills.includes(skill) ? 'bg-purple-500 text-white' : 'bg-card border border-border text-muted-foreground hover:border-purple-500/50'}`}
-                      >{skill}</button>
-                    ))}
+                    {STUDENT_INTERESTS.map(int => {
+                      const active = form.interests.includes(int);
+                      return (
+                        <button
+                          type="button"
+                          key={int}
+                          onClick={() => toggleItem('interests', int)}
+                          className={`px-3.5 py-1.5 rounded-full text-xs font-medium border transition-all ${
+                            active
+                              ? 'bg-purple-600 border-purple-600 text-white shadow-xs'
+                              : 'bg-white border-slate-200 text-slate-600 hover:border-purple-300 hover:text-slate-900'
+                          }`}
+                        >
+                          {int}
+                        </button>
+                      );
+                    })}
                   </div>
+                  {errors.interests && <p className="text-xs text-red-600 font-medium">{errors.interests}</p>}
+                </div>
+
+                <div className="space-y-2">
+                  <label className="text-sm font-medium text-slate-700">
+                    Skills <span className="text-red-500">*</span>
+                  </label>
+                  <div className="flex flex-wrap gap-2">
+                    {STUDENT_SKILLS.map(skill => {
+                      const active = form.skills.includes(skill);
+                      return (
+                        <button
+                          type="button"
+                          key={skill}
+                          onClick={() => toggleItem('skills', skill)}
+                          className={`px-3.5 py-1.5 rounded-full text-xs font-medium border transition-all ${
+                            active
+                              ? 'bg-purple-600 border-purple-600 text-white shadow-xs'
+                              : 'bg-white border-slate-200 text-slate-600 hover:border-purple-300 hover:text-slate-900'
+                          }`}
+                        >
+                          {skill}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {errors.skills && <p className="text-xs text-red-600 font-medium">{errors.skills}</p>}
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="space-y-1">
-                    <label className="text-sm font-medium">Preferred Domain</label>
-                    <select className="w-full px-4 py-3 rounded-xl bg-card border border-border text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 appearance-none"
-                      value={form.preferredDomain} onChange={e => setForm(p => ({ ...p, preferredDomain: e.target.value }))}>
-                      <option value="">Select...</option>
-                      {INDUSTRIES.map(ind => <option key={ind}>{ind}</option>)}
-                    </select>
+                  <div className="space-y-1.5">
+                    <label className="text-sm font-medium text-slate-700">
+                      Preferred Domain <span className="text-red-500">*</span>
+                    </label>
+                    <Select
+                      value={form.preferredDomain || undefined}
+                      onValueChange={v => {
+                        setForm(p => ({ ...p, preferredDomain: v }));
+                        setErrors(p => ({ ...p, preferredDomain: '' }));
+                      }}
+                    >
+                      <SelectTrigger className={selectTriggerClass('preferredDomain')}>
+                        <SelectValue placeholder="Select domain..." />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {INDUSTRIES.map(ind => (
+                          <SelectItem key={ind} value={ind}>{ind}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    {errors.preferredDomain && <p className="text-xs text-red-600 font-medium">{errors.preferredDomain}</p>}
                   </div>
-                  <div className="space-y-1">
-                    <label className="text-sm font-medium">Budget</label>
-                    <select className="w-full px-4 py-3 rounded-xl bg-card border border-border text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 appearance-none"
-                      value={form.budget} onChange={e => setForm(p => ({ ...p, budget: e.target.value }))}>
-                      <option value="">Select...</option>
-                      {STUDENT_BUDGETS.map(b => <option key={b}>{b}</option>)}
-                    </select>
+
+                  <div className="space-y-1.5">
+                    <label className="text-sm font-medium text-slate-700">
+                      Budget <span className="text-red-500">*</span>
+                    </label>
+                    <Select
+                      value={form.budget || undefined}
+                      onValueChange={v => {
+                        setForm(p => ({ ...p, budget: v }));
+                        setErrors(p => ({ ...p, budget: '' }));
+                      }}
+                    >
+                      <SelectTrigger className={selectTriggerClass('budget')}>
+                        <SelectValue placeholder="Select budget..." />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {STUDENT_BUDGETS.map(b => (
+                          <SelectItem key={b} value={b}>{b}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    {errors.budget && <p className="text-xs text-red-600 font-medium">{errors.budget}</p>}
                   </div>
                 </div>
 
                 <div className="space-y-2">
-                  <label className="text-sm font-medium">What's your intent?</label>
-                  <div className="grid grid-cols-3 gap-3">
+                  <label className="text-sm font-medium text-slate-700">
+                    What&apos;s your intent? <span className="text-red-500">*</span>
+                  </label>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     {[
                       { id: 'build', emoji: '🛠️', label: 'Build a startup' },
                       { id: 'join', emoji: '🤝', label: 'Join a startup' },
                       { id: 'explore', emoji: '🔍', label: 'Just exploring' },
-                    ].map(opt => (
-                      <button key={opt.id} onClick={() => setForm(p => ({ ...p, intent: opt.id }))}
-                        className={`p-3 rounded-xl text-center text-sm transition-all ${form.intent === opt.id ? 'bg-purple-500 text-white' : 'bg-card border border-border text-muted-foreground hover:border-purple-500/50'}`}>
-                        <div className="text-xl mb-1">{opt.emoji}</div>
-                        {opt.label}
-                      </button>
-                    ))}
+                    ].map(opt => {
+                      const active = form.intent === opt.id;
+                      return (
+                        <button
+                          type="button"
+                          key={opt.id}
+                          onClick={() => {
+                            setForm(p => ({ ...p, intent: opt.id }));
+                            setErrors(p => ({ ...p, intent: '' }));
+                          }}
+                          className={`p-3.5 rounded-xl text-center text-sm font-medium border transition-all ${
+                            active
+                              ? 'bg-purple-600 border-purple-600 text-white shadow-xs'
+                              : 'bg-white border-slate-200 text-slate-600 hover:border-purple-300 hover:text-slate-900'
+                          }`}
+                        >
+                          <div className="text-xl mb-1">{opt.emoji}</div>
+                          {opt.label}
+                        </button>
+                      );
+                    })}
                   </div>
+                  {errors.intent && <p className="text-xs text-red-600 font-medium">{errors.intent}</p>}
                 </div>
               </div>
             )}
 
             {step === 2 && (
-              <div className="space-y-6">
-                <h2 className="font-syne text-2xl font-bold">Review & Submit</h2>
-                <div className="space-y-3">
-                  <div className="flex gap-4 py-2 border-b border-border/50"><span className="text-sm text-muted-foreground w-28">Interests</span><span className="text-sm">{form.interests.join(', ') || '—'}</span></div>
-                  <div className="flex gap-4 py-2 border-b border-border/50"><span className="text-sm text-muted-foreground w-28">Skills</span><span className="text-sm">{form.skills.join(', ') || '—'}</span></div>
-                  <div className="flex gap-4 py-2 border-b border-border/50"><span className="text-sm text-muted-foreground w-28">Domain</span><span className="text-sm">{form.preferredDomain || '—'}</span></div>
-                  <div className="flex gap-4 py-2 border-b border-border/50"><span className="text-sm text-muted-foreground w-28">Budget</span><span className="text-sm">{form.budget || '—'}</span></div>
-                  <div className="flex gap-4 py-2"><span className="text-sm text-muted-foreground w-28">Intent</span><span className="text-sm capitalize">{form.intent || '—'}</span></div>
+              <div className="space-y-5">
+                <div className="pb-4 border-b border-slate-100">
+                  <h2 className="font-syne text-xl sm:text-2xl font-bold text-slate-900">Review &amp; Submit</h2>
+                  <p className="text-sm text-slate-500 mt-0.5">Verify your profile before generating startup matches and roadmaps.</p>
                 </div>
+
+                <div className="rounded-xl border border-slate-200 overflow-hidden divide-y divide-slate-100 bg-slate-50/50">
+                  {[
+                    { label: 'Interests', value: form.interests.join(', ') || '—' },
+                    { label: 'Skills', value: form.skills.join(', ') || '—' },
+                    { label: 'Domain', value: form.preferredDomain || '—' },
+                    { label: 'Budget', value: form.budget || '—' },
+                    { label: 'Intent', value: form.intent || '—', capitalize: true },
+                  ].map(({ label, value, capitalize }) => (
+                    <div key={label} className="grid grid-cols-1 sm:grid-cols-3 gap-1 sm:gap-4 px-4 py-3 text-sm">
+                      <span className="text-slate-500 font-medium">{label}</span>
+                      <span className={`sm:col-span-2 text-slate-900 break-words ${capitalize ? 'capitalize' : ''}`}>{value}</span>
+                    </div>
+                  ))}
+                </div>
+
+                {submitError && (
+                  <div className="flex items-center gap-2.5 p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm">
+                    <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
+                    <span>{submitError}</span>
+                  </div>
+                )}
               </div>
             )}
           </motion.div>
         </AnimatePresence>
 
-        <div className="flex justify-between mt-6">
-          <button onClick={() => step > 1 ? setStep(1) : navigate('/onboard')} className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm text-muted-foreground hover:text-foreground">
+        <div className="flex items-center justify-between mt-6">
+          <button
+            onClick={() => step > 1 ? setStep(1) : navigate('/onboard')}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-sm font-medium text-slate-600 hover:text-slate-900 hover:border-slate-300 shadow-xs transition-all"
+          >
             <ArrowLeft className="w-4 h-4" /> Back
           </button>
+
           {step < 2 ? (
-            <button onClick={() => setStep(2)} className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-purple-500 text-white font-medium hover:bg-purple-600">
+            <button
+              onClick={handleNext}
+              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-purple-600 text-white text-sm font-semibold hover:bg-purple-700 shadow-sm transition-all"
+            >
               Next <ArrowRight className="w-4 h-4" />
             </button>
           ) : (
-            <button onClick={handleSubmit} disabled={isSubmitting} className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-purple-500 text-white font-semibold hover:bg-purple-600 disabled:opacity-50">
-              {isSubmitting ? <><Loader2 className="w-4 h-4 animate-spin" /> Analysing...</> : <><GraduationCap className="w-4 h-4" /> Discover Ideas</>}
+            <button
+              onClick={handleSubmit}
+              disabled={isSubmitting}
+              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-purple-600 text-white text-sm font-semibold hover:bg-purple-700 shadow-sm transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {isSubmitting ? (
+                <><Loader2 className="w-4 h-4 animate-spin" /> Analysing...</>
+              ) : (
+                <><GraduationCap className="w-4 h-4" /> Discover Ideas</>
+              )}
             </button>
           )}
         </div>

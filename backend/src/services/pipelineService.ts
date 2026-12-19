@@ -1,5 +1,5 @@
 import { db } from '../db/index.js';
-import { reports } from '../db/schema.js';
+import { reports, schemeCache } from '../db/schema.js';
 import { eq } from 'drizzle-orm';
 import { callGemini } from './geminiService.js';
 import { fetchNews, formatNewsContext } from './newsService.js';
@@ -14,6 +14,41 @@ import {
 import type { StartupInput, InvestorInput, StudentInput, ReportInput } from '../types/report.js';
 
 type SSE = { send: (event: string, data: object) => void; close: () => void };
+
+const SCHEME_CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
+
+async function fetchSchemesWithCache(input: StartupInput): Promise<string> {
+  const cacheKey = `${input.countryRegion}:${input.industry}:${input.stage}`.toLowerCase();
+
+  try {
+    const [cached] = await db.select().from(schemeCache).where(eq(schemeCache.cacheKey, cacheKey)).limit(1);
+    if (cached && Date.now() - new Date(cached.fetchedAt).getTime() < SCHEME_CACHE_TTL_MS) {
+      return JSON.stringify(cached.schemes);
+    }
+  } catch (err) {
+    console.warn('Scheme cache read skipped:', err instanceof Error ? err.message : err);
+  }
+
+  try {
+    const schemeResult = await callGemini(
+      `List 3-5 government schemes in ${input.countryRegion} applicable to a ${input.industry} startup at ${input.stage} stage. Return as a JSON array of objects with fields: name, description, eligibility, benefit, link. No preamble.`
+    );
+    try {
+      await db
+        .insert(schemeCache)
+        .values({ cacheKey, schemes: schemeResult, fetchedAt: new Date() })
+        .onConflictDoUpdate({
+          target: schemeCache.cacheKey,
+          set: { schemes: schemeResult, fetchedAt: new Date() },
+        });
+    } catch (err) {
+      console.warn('Scheme cache write skipped:', err instanceof Error ? err.message : err);
+    }
+    return JSON.stringify(schemeResult);
+  } catch {
+    return 'No government scheme data available.';
+  }
+}
 
 const PIPELINE_STEPS = [
   'Classifying your idea...',
@@ -43,23 +78,15 @@ export async function runStartupPipeline(
       classification = { searchKeywords: [input.industry, input.ideaName, input.businessModel] };
     }
 
-    // Step 2: Research
+    // Step 2 & 3: Research market trends & scan government schemes in parallel
     sse.send('pipeline_step', { step: 2, label: PIPELINE_STEPS[1] });
     const keywords = classification.searchKeywords || [input.industry, input.ideaName];
-    const newsArticles = await fetchNews(keywords, input.countryRegion);
+    const [newsArticles, schemeContext] = await Promise.all([
+      fetchNews(keywords, input.countryRegion),
+      fetchSchemesWithCache(input),
+    ]);
     const newsContext = formatNewsContext(newsArticles);
-
-    // Step 3: Government schemes
     sse.send('pipeline_step', { step: 3, label: PIPELINE_STEPS[2] });
-    let schemeContext = '';
-    try {
-      const schemeResult = await callGemini(
-        `List 3-5 government schemes in ${input.countryRegion} applicable to a ${input.industry} startup at ${input.stage} stage. Return as a JSON array of objects with fields: name, description, eligibility, benefit, link. No preamble.`
-      );
-      schemeContext = JSON.stringify(schemeResult);
-    } catch {
-      schemeContext = 'No government scheme data available.';
-    }
 
     // Step 4: Score
     sse.send('pipeline_step', { step: 4, label: PIPELINE_STEPS[3] });

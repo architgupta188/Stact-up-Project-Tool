@@ -68,7 +68,7 @@ chatRouter.post('/report/:reportId/chat', requireAuth, chatLimiter, async (req: 
       return;
     }
 
-    const systemPrompt = buildChatSystemPrompt(report.outputData);
+    const systemPrompt = buildChatSystemPrompt(report.outputData, report.role);
     const msgs = (conversation.messages as Array<{ role: string; content: string }>) || [];
 
     const updatedMessages = [

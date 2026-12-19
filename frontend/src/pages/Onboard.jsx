@@ -1,6 +1,6 @@
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Rocket, TrendingUp, GraduationCap, ArrowRight } from 'lucide-react';
+import { Rocket, TrendingUp, GraduationCap, ArrowRight, Check, History, FlaskConical } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
 
 const ROLES = [
@@ -16,9 +16,13 @@ const ROLES = [
       'Government scheme discovery',
       '30-day action plan',
     ],
-    color: 'from-emerald-500 to-teal-600',
-    borderColor: 'hover:border-emerald-500/50',
-    shadowColor: 'hover:shadow-emerald-500/10',
+    badgeClass: 'bg-emerald-50 text-emerald-600 border-emerald-200',
+    checkClass: 'text-emerald-600',
+    ctaClass: 'text-emerald-600',
+    borderHover: 'hover:border-emerald-300',
+    selectedRing: 'border-emerald-500 ring-2 ring-emerald-500/20',
+    isUpcoming: false,
+    statusLabel: 'Live',
   },
   {
     id: 'investor',
@@ -32,9 +36,13 @@ const ROLES = [
       'Policy impact assessment',
       'Due diligence angles',
     ],
-    color: 'from-blue-500 to-indigo-600',
-    borderColor: 'hover:border-blue-500/50',
-    shadowColor: 'hover:shadow-blue-500/10',
+    badgeClass: 'bg-blue-50 text-blue-600 border-blue-200',
+    checkClass: 'text-blue-600',
+    ctaClass: 'text-blue-600',
+    borderHover: 'hover:border-blue-300',
+    selectedRing: 'border-blue-500 ring-2 ring-blue-500/20',
+    isUpcoming: true,
+    statusLabel: 'Coming Soon · Beta',
   },
   {
     id: 'student',
@@ -48,9 +56,13 @@ const ROLES = [
       'Free resources & tools',
       'Incubator programs',
     ],
-    color: 'from-purple-500 to-pink-600',
-    borderColor: 'hover:border-purple-500/50',
-    shadowColor: 'hover:shadow-purple-500/10',
+    badgeClass: 'bg-purple-50 text-purple-600 border-purple-200',
+    checkClass: 'text-purple-600',
+    ctaClass: 'text-purple-600',
+    borderHover: 'hover:border-purple-300',
+    selectedRing: 'border-purple-500 ring-2 ring-purple-500/20',
+    isUpcoming: true,
+    statusLabel: 'Coming Soon · Beta',
   },
 ];
 
@@ -69,53 +81,88 @@ export default function Onboard() {
   };
 
   return (
-    <div className="min-h-screen bg-background pt-24 pb-16 px-4">
+    <div className="min-h-screen bg-slate-50 pt-24 pb-16 px-4">
       <div className="max-w-5xl mx-auto">
         <motion.div
-          initial={{ opacity: 0, y: 20 }}
+          initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5 }}
+          transition={{ duration: 0.4 }}
           className="text-center mb-12"
         >
-          <h1 className="font-syne text-4xl sm:text-5xl font-bold mb-3 tracking-tight">
+          <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-white border border-slate-200 text-slate-600 shadow-sm mb-4">
+            Step 1 of 2 · Choose Perspective
+          </span>
+          <h1 className="font-syne text-3xl sm:text-5xl font-bold text-slate-900 mb-3 tracking-tight">
             Who are you?
           </h1>
-          <p className="text-lg text-muted-foreground">
-            Select your path to get a tailored intelligence report.
+          <p className="text-base sm:text-lg text-slate-500 max-w-xl mx-auto">
+            Select your path to generate a tailored VentureIQ intelligence report.
           </p>
         </motion.div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch">
           {ROLES.map((role, i) => (
             <motion.div
               key={role.id}
-              initial={{ opacity: 0, y: 20 }}
+              initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5, delay: i * 0.1 }}
+              transition={{ duration: 0.4, delay: i * 0.08 }}
+              className="flex"
             >
               <button
                 onClick={() => handleSelect(role.id)}
-                className={`w-full text-left p-6 rounded-2xl bg-card border border-border ${role.borderColor} transition-all duration-300 ${role.shadowColor} hover:shadow-2xl group ${preselected === role.id ? 'border-primary ring-2 ring-primary/20' : ''}`}
+                className={`w-full h-full flex flex-col text-left p-6 rounded-2xl border shadow-sm transition-all duration-200 hover:shadow-md hover:-translate-y-0.5 group ${
+                  role.isUpcoming
+                    ? 'bg-white/75 border-dashed hover:bg-white hover:border-solid'
+                    : 'bg-white'
+                } ${preselected === role.id
+                  ? role.selectedRing
+                  : `border-slate-200 ${role.borderHover}`
+                  }`}
               >
-                <div className={`w-12 h-12 rounded-xl bg-gradient-to-br ${role.color} flex items-center justify-center mb-5 group-hover:scale-110 transition-transform duration-300`}>
-                  <role.icon className="w-6 h-6 text-white" />
+                <div className="w-full flex items-start justify-between gap-3 mb-5">
+                  <div
+                    className={`w-12 h-12 rounded-xl border ${role.badgeClass} flex items-center justify-center group-hover:scale-105 transition-transform duration-200`}
+                  >
+                    <role.icon className="w-6 h-6" />
+                  </div>
+                  {role.isUpcoming ? (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+                      <FlaskConical className="w-3 h-3" />
+                      {role.statusLabel}
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                      {role.statusLabel}
+                    </span>
+                  )}
                 </div>
 
-                <h2 className="font-syne text-xl font-bold mb-1">{role.title}</h2>
-                <p className="text-sm text-muted-foreground mb-4">{role.subtitle}</p>
+                <h2 className="font-syne text-xl font-bold text-slate-900 mb-1">
+                  {role.title}
+                </h2>
+                <p className="text-sm text-slate-500 mb-5">{role.subtitle}</p>
 
-                <ul className="space-y-2 mb-6">
+                <ul className="space-y-2.5 mb-7 flex-1">
                   {role.points.map((point) => (
-                    <li key={point} className="flex items-start gap-2 text-sm text-muted-foreground">
-                      <div className="w-1.5 h-1.5 rounded-full bg-primary mt-1.5 shrink-0" />
-                      {point}
+                    <li key={point} className="flex items-start gap-2.5 text-sm text-slate-600">
+                      <Check className={`w-4 h-4 ${role.checkClass} mt-0.5 shrink-0`} />
+                      <span>{point}</span>
                     </li>
                   ))}
                 </ul>
 
-                <div className="flex items-center gap-2 text-primary font-medium text-sm group-hover:gap-3 transition-all">
-                  Select {role.title.split(' /')[0]}
-                  <ArrowRight className="w-4 h-4" />
+                <div className="mt-auto pt-4 border-t border-slate-100 w-full space-y-1.5">
+                  {role.isUpcoming && (
+                    <p className="text-[11px] font-medium text-amber-700/90">
+                      Upcoming feature · Open for beta testing
+                    </p>
+                  )}
+                  <div className={`w-full flex items-center justify-between ${role.ctaClass} font-semibold text-sm`}>
+                    <span>{role.isUpcoming ? `Try ${role.title.split(' /')[0]} Beta` : `Select ${role.title.split(' /')[0]}`}</span>
+                    <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                  </div>
                 </div>
               </button>
             </motion.div>
@@ -126,14 +173,16 @@ export default function Onboard() {
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            transition={{ delay: 0.5 }}
-            className="text-center mt-8"
+            transition={{ delay: 0.35 }}
+            className="text-center mt-10"
           >
             <button
               onClick={() => navigate('/history')}
-              className="text-sm text-muted-foreground hover:text-foreground transition-colors"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white border border-slate-200 text-sm font-medium text-slate-600 hover:text-slate-900 hover:border-slate-300 shadow-sm transition-all"
             >
-              Already have reports? View your history →
+              <History className="w-4 h-4 text-slate-400" />
+              Already have reports? View your history
+              <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </motion.div>
         )}
